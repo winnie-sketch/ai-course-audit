@@ -303,6 +303,7 @@
   .dept-tabs button:hover{background:var(--grid);}
   .dept-tabs button.active{background:var(--surface);color:var(--ink);border-color:var(--border);border-bottom:2px solid var(--surface);}
   #deptContent:not([data-tab="main"]) .tab-main, #deptContent:not([data-tab="comp"]) .tab-comp,
+  #deptContent[data-common="1"] #compCard, #deptContent[data-common="1"] #industryCard > :not(#industryJobs){display:none !important;}
   #deptContent:not([data-tab="ind"]):not([data-tab="comp"]) .tab-ind, #deptContent:not([data-tab="draft"]) .tab-draft, #deptContent:not([data-tab="coach"]) .tab-coach{display:none !important;}
   .coach-step{border:1px solid var(--line,#e3e3e3);border-radius:10px;padding:10px 12px;margin-top:10px;}
   .coach-ro{background:var(--soft,#f6f7f9);border-radius:8px;padding:8px 10px;margin-top:6px;font-size:13px;line-height:1.6;}
@@ -2968,10 +2969,13 @@
   function commonNeedsProg(tr){ var d = DRAFTS[DRAFT_YEAR + '||' + tr]; return !!(d && d.data && d.data.needProgAI); }
   function commonUnits(tr, year){
     var campus = commonCampusOfTrack(tr); if(!campus || isCommonDept(tr)) return [];
+    return commonUnitsCampus(campus, year, commonNeedsProg(tr));
+  }
+  function commonUnitsCampus(campus, year, withProg){
     var out = [];
     commonData(campus, year).blocks.forEach(function(b){
       if(!COMMON_TAG_CATS[b.cat]) return;
-      var rows = b.rows.filter(function(r){ return !r.del && r.code && (r.cond !== 'prog' || commonNeedsProg(tr)); });
+      var rows = b.rows.filter(function(r){ return !r.del && r.code && (r.cond !== 'prog' || withProg); });
       if(!rows.length) return;
       if(b.group) out.push({name:b.group, codes:rows.map(function(r){ return r.code; }), min:true, grade:rows[0].grade || 1});
       else rows.forEach(function(r){ out.push({name:r.name, codes:[r.code], min:false, grade:r.grade || 1}); });
@@ -2985,6 +2989,94 @@
       o[i.code] = u.min ? Math.min.apply(null, vals) : Math.max.apply(null, vals);
     });
     return o;
+  }
+  // 產業對接：學系學生都要修的共同課程，視為已修課程計入職業比對（標示「全校共同」）
+  function commonJobRated(dept){
+    if(!dept || isCommonDept(dept)) return [];
+    return commonUnits(dept, DRAFT_YEAR).map(function(u){
+      return {c:{id:'cm:' + u.name, name:u.name + '（全校共同）', reqType:'必修', code6:u.min ? '' : u.codes[0], _common:true},
+        rec:{status:'done', ratings:commonUnitRatings(u, function(cd){ return TAGS[cd]; })}};
+    }).filter(function(x){ return INDICATORS.some(function(i){ return x.rec.ratings[i.code] > 0; }); });
+  }
+  // ---- 共同課程：全校職業需求總表（彙整各學系「產業對接」的職業能力需求）----
+  var CM_ALLJOBS = {state:'', data:{}};
+  function loadAllIndustry(){
+    if(!WEBAPP_URL || CM_ALLJOBS.state === 'loading') return;
+    CM_ALLJOBS.state = 'loading';
+    var left = 2, acc = {};
+    [DRAFT_BASE, DRAFT_YEAR].forEach(function(y){
+      var q = 'type=industry&year=' + encodeURIComponent(y), fin = false;
+      var done = function(d){
+        if(fin) return; fin = true;
+        if(d && typeof d === 'object' && !Array.isArray(d)) Object.keys(d).forEach(function(k){ acc[k] = d[k]; });
+        if(--left === 0){ CM_ALLJOBS = {state:'ok', data:acc, at:Date.now()}; if(isCommonDept(currentDept)){ renderIndustryJobs(); } }
+      };
+      var fb = function(){ jsonp(q, done, function(){ done(null); }, 30000); };
+      if(!window.fetch){ fb(); return; }
+      fetch(WEBAPP_URL + (WEBAPP_URL.indexOf('?') < 0 ? '?' : '&') + q, {credentials:'omit'})
+        .then(function(r){ return r.text(); }).then(function(t){ done(JSON.parse(t)); }).catch(fb);
+    });
+  }
+  function commonJobDemand(campus){
+    var byDept = {};
+    Object.keys(CM_ALLJOBS.data).forEach(function(k){
+      var y = k.split('||')[0], d = k.split('||').slice(1).join('||');
+      if(!d || isCommonDept(d) || commonCampusOfTrack(d) !== campus) return;
+      var jobs = (CM_ALLJOBS.data[k] || []).filter(function(j){ return j.title; });
+      if(!jobs.length) return;
+      if(!byDept[d] || y === DRAFT_BASE) byDept[d] = jobs;   // 與進度總覽相同：以 115 為主，沒有才用 116
+    });
+    var depts = Object.keys(byDept), nJobs = 0, rows = {};
+    INDICATORS.forEach(function(i){ rows[i.code] = {must:0, plus:0, lv:[], depts:{}, jobs:[]}; });
+    depts.forEach(function(d){ byDept[d].forEach(function(j){
+      var any = false;
+      INDICATORS.forEach(function(i){
+        var r = rows[i.code], hit = '';
+        if(j.mode === 'course'){ var n = (j.need || {})[i.code]; if(n && Number(n.lv) > 0){ r.lv.push(Number(n.lv)); hit = n.lv + ' 級'; } }
+        else { var q = (j.req || {})[i.code]; if(q === 'must'){ r.must++; hit = '必要'; } else if(q === 'plus'){ r.plus++; hit = '加分'; } }
+        if(hit){ any = true; r.depts[d] = 1; r.jobs.push({dept:d, title:j.title, hit:hit}); }
+      });
+      if(any) nJobs++;
+    }); });
+    return {depts:depts, nJobs:nJobs, rows:rows};
+  }
+  function commonJobDemandHtml(){
+    var campus = commonCampusOf(currentDept), esc = escapeHtml;
+    if(CM_ALLJOBS.state !== 'ok'){ loadAllIndustry(); return '<div class="hint">讀取各學系職業資料中…</div>'; }
+    var D = commonJobDemand(campus);
+    var units = commonUnitsCampus(campus, DRAFT_YEAR, true);
+    var cm = {};
+    INDICATORS.forEach(function(i){ cm[i.code] = {max:0, list:[]}; });
+    units.forEach(function(u){
+      var rt = commonUnitRatings(u, function(cd){ return TAGS[cd]; });
+      INDICATORS.forEach(function(i){ var v = rt[i.code]; if(v > 0){ cm[i.code].list.push(u.name + '（' + v + '）'); if(v > cm[i.code].max) cm[i.code].max = v; } });
+    });
+    var head = '<div class="card-head"><h3>全校職業需求總表（' + esc(campus.replace('校區', '')) + '）</h3></div>' +
+      '<div class="hint">彙整本校區各學系在「AI 賦能課程地圖 → 列出職業」設定的職業能力需求，對照共同課程目前的 AI 標註，供共同課程委員會討論：多數職業都需要的基礎 AI 能力，可考慮由共同課程負責；專業部分留給學系。共同課程不另外列職業。</div>';
+    if(!D.depts.length) return head + '<div class="hint">本校區學系還沒有設定職業。學系在「AI 賦能課程地圖」列出職業後，這裡會自動彙整。</div>';
+    var list = INDICATORS.slice().sort(function(a, b){ var ra = rows(a), rb = rows(b); return (rb.jobs.length - ra.jobs.length) || 0; });
+    function rows(i){ return D.rows[i.code]; }
+    var body = list.map(function(i){
+      var r = D.rows[i.code], nd = Object.keys(r.depts).length, nj = r.jobs.length, c = cm[i.code];
+      var lvTxt = r.lv.length ? '最高 ' + Math.max.apply(null, r.lv) + '・中位 ' + r.lv.slice().sort(function(a, b){ return a - b; })[Math.floor((r.lv.length - 1) / 2)] + '（' + r.lv.length + ' 個職業）' : '—';
+      var share = D.nJobs ? nj / D.nJobs : 0;
+      var flag = nj && share >= 0.5 && c.max < 3 ? '<span class="badge crit">半數以上職業需要，共課未達 3 級</span>' :
+        (nj && c.max >= 3 ? '<span class="badge good">共課已有 3 級以上</span>' : (nj ? '<span class="badge warn">部分職業需要</span>' : '<span class="badge muted">沒有職業要求</span>'));
+      var byDept = {};
+      r.jobs.forEach(function(j){ (byDept[j.dept] = byDept[j.dept] || []).push(esc(j.title) + '（' + esc(j.hit) + '）'); });
+      var det = nj ? '<details><summary style="cursor:pointer;">看是哪些職業</summary>' + Object.keys(byDept).sort().map(function(d){ return '<div><b>' + esc(d) + '</b>：' + byDept[d].join('、') + '</div>'; }).join('') + '</details>' : '';
+      return '<tr><td style="white-space:normal;min-width:200px;"><b style="color:' + dimColor(i.dim) + '">' + i.code + '</b> ' + esc(CORE_IV[i.code] ? CORE_IV[i.code].title : i.label) + '</td>' +
+        '<td>' + nd + ' 系</td><td>' + nj + ' 個' + (D.nJobs ? '（' + Math.round(share * 100) + '%）' : '') + '<div class="hint" style="margin:0;font-size:11px;">必要 ' + r.must + '・加分 ' + r.plus + '・設等級 ' + r.lv.length + '</div></td>' +
+        '<td>' + lvTxt + '</td>' +
+        '<td>' + (c.max || '—') + '</td>' +
+        '<td style="white-space:normal;min-width:180px;">' + (c.list.length ? esc(c.list.join('、')) : '—') + '</td>' +
+        '<td style="white-space:normal;min-width:200px;">' + flag + det + '</td></tr>';
+    }).join('');
+    return head +
+      '<div class="hint">本校區已有 <b>' + D.depts.length + '</b> 個學系設定職業，共 <b>' + D.nJobs + '</b> 個職業有填能力需求。依「需要此能力的職業數」排序。</div>' +
+      '<div class="table-wrap" style="max-height:none;"><table><thead><tr><th>指標</th><th>學系數</th><th>職業數</th><th>職業要求等級<br><small>依課程設定者</small></th><th>共課最高</th><th>共課承載（等級）</th><th>觀察</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
+      '<div class="hint">說明：「必要／加分」來自依能力指標設定的職業；「設等級」來自依課程設定、填了 0～5 級需求的職業。共課等級取學科代碼的標註；英語、國文等選修組取組內最低等級。臺北「程式思維與 AI 應用」只有部分學系的學生要修，這裡仍列入。學系端的職業比對已把全校共同課程算進去。</div>' +
+      '<div style="margin-top:6px;"><button type="button" class="btn" id="cmJobReload" style="width:auto;">↻ 重新讀取各學系職業</button></div>';
   }
   function loadPlanData(){
     if(!WEBAPP_URL || planLoadState === 'loading') return;
@@ -5996,7 +6088,8 @@
     setPlanSrc();
     var el = document.getElementById('compBody');
     if(!el) return;
-    if(!currentDept){ el.innerHTML = ''; return; }
+    var dc = document.getElementById('deptContent'); if(dc) dc.setAttribute('data-common', isCommonDept(currentDept) ? '1' : '');
+    if(!currentDept || isCommonDept(currentDept)){ el.innerHTML = ''; return; }
     if(!COMPS[currentDept]){ el.innerHTML = '<div class="hint">讀取中…</div>'; loadComps(currentDept); return; }
     var list = COMPS[currentDept];
     var guide = '<details class="cp-guide"><summary style="cursor:pointer;font-weight:700;">怎麼建立？（三個步驟）</summary><ol>' +
@@ -6253,7 +6346,13 @@
     setPlanSrc();
     renderJobSummary();
     var el = document.getElementById('industryJobs');
+    var dc = document.getElementById('deptContent'); if(dc) dc.setAttribute('data-common', isCommonDept(currentDept) ? '1' : '');
     if(!currentDept){ el.innerHTML = ''; return; }
+    if(isCommonDept(currentDept)){
+      el.innerHTML = commonJobDemandHtml();
+      var rb = document.getElementById('cmJobReload'); if(rb) rb.onclick = function(){ CM_ALLJOBS = {state:'', data:{}}; renderIndustryJobs(); };
+      return;
+    }
     var jobs = industryJobs();
     if(!jobs.length){
       el.innerHTML = '<div class="empty-state" style="padding:18px;margin-bottom:10px;">尚未設定職缺。請用下方按鈕新增本系學生未來可能從事的職缺：「現有工作導入 AI」是原本就有、現在要會用 AI 提升效能的工作；「AI 帶來的新工作」是因 AI 而出現或大幅轉型的職缺。</div>';
@@ -6580,7 +6679,7 @@
       '</tr></thead><tbody>' + rows +
       '<tr class="tot"><td class="jn">缺口職缺數</td>' + INDICATORS.map(function(ind){ return '<td>'+(tot[ind.code] || 0)+'</td>'; }).join('') + '</tr>' +
       '</tbody></table></div>' +
-      '<div class="ind-mx-legend">✓ 已有支撐（2門以上達3級）　△ 支撐偏弱（1門）　✕ 能力缺口／未涵蓋　— 該職缺未要求此能力　「必」「加」為依能力指標設定的必要／加分。「缺口職缺數」愈高，代表愈多職缺共同缺少此能力，可優先考慮開課或調整課程。</div>';
+      '<div class="ind-mx-legend">已計入全校共同課程（標示「全校共同」；選修組取組內最低等級）。✓ 已有支撐（2門以上達3級）　△ 支撐偏弱（1門）　✕ 能力缺口／未涵蓋　— 該職缺未要求此能力　「必」「加」為依能力指標設定的必要／加分。「缺口職缺數」愈高，代表愈多職缺共同缺少此能力，可優先考慮開課或調整課程。</div>';
   }
   // ---- 依課程設定的職缺 ----
   function statusLabel(st){ return st === 'done' ? '已盤點' : (st === 'no-ai' ? '不涉及AI' : (st === 'draft' ? '草稿' : '未盤點')); }
@@ -6634,7 +6733,8 @@
   // 依課程：所選課程（已盤點）在各指標的涵蓋情形
   function courseJobGap(job){
     var cs = jobCourses(job);
-    var rated = cs.map(function(c){ return {c:c, rec:peekRecord(c.dept, c.id)}; }).filter(function(x){ return x.rec && x.rec.status === 'done'; });
+    var rated = cs.map(function(c){ return {c:c, rec:peekRecord(c.dept, c.id)}; }).filter(function(x){ return x.rec && x.rec.status === 'done'; })
+      .concat(commonJobRated(currentDept));   // 全校共同課程：學生都要修，計入
     var useNeed = jobNeedSet(job);
     var rows = INDICATORS.map(function(ind){
       var sup = rated.filter(function(x){ return (x.rec.ratings[ind.code] || 0) >= 3; })
@@ -6681,9 +6781,11 @@
     return {cls:'crit', label:'能力缺口'};
   }
   function industryGapData(jobs, courseList){
+    var cmr = commonJobRated(currentDept);
     return jobs.map(function(job){
       var rows = INDICATORS.filter(function(ind){ return job.req[ind.code]; }).map(function(ind){
-        var sup = supportingCourses(courseList, ind.code);
+        var sup = supportingCourses(courseList, ind.code).concat(cmr.filter(function(x){ return (x.rec.ratings[ind.code] || 0) >= 3; }))
+          .sort(function(a,b){ return (b.rec.ratings[ind.code]||0) - (a.rec.ratings[ind.code]||0); });
         var reqN = sup.filter(function(x){ return x.c.reqType === '必修'; }).length;
         var lv = (job.req[ind.code] === 'plus' && !sup.length) ? {cls:'muted', label:'尚無課程'} : supportLevel(sup.length);
         return {ind:ind, need:job.req[ind.code], sup:sup, reqN:reqN, level:lv};
@@ -6694,7 +6796,7 @@
   function renderIndustryGap(){
     renderJobSummary();
     var el = document.getElementById('industryGap');
-    if(!currentDept){ el.innerHTML = ''; return; }
+    if(!currentDept || isCommonDept(currentDept)){ el.innerHTML = ''; return; }
     var allJobs = industryJobs();
     var jobs = allJobs.filter(function(j){ return j.mode !== 'course' && Object.keys(j.req).length; });
     var cjobs = allJobs.filter(function(j){ return j.mode === 'course' && (j.courses || []).length; });
@@ -6756,7 +6858,7 @@
     if(!jobs.length && !cjobs.length) return '';
     var esc = escapeHtml, list = indCourses();
     return '<h2>三、產業對接：職缺能力需求與課程支撐</h2>' +
-      '<p>判斷方式：以本系已完成盤點、該指標達3級（中度關聯）以上之課程數計算；2門以上為「已有支撐」、1門為「支撐偏弱」、0門為「能力缺口」。職缺所需能力以'+esc(MOE_SOURCE)+'大專校院核心能力描述；兩種職缺類型的分類與0–5級量尺為本校自訂。</p>' +
+      '<p>判斷方式：以本系已完成盤點、該指標達3級（中度關聯）以上之課程數計算（含全校共同課程）；2門以上為「已有支撐」、1門為「支撐偏弱」、0門為「能力缺口」。職缺所需能力以'+esc(MOE_SOURCE)+'大專校院核心能力描述；兩種職缺類型的分類與0–5級量尺為本校自訂。</p>' +
       industryGapData(jobs, list).map(function(g){
         var dir = INDUSTRY_DIRS[g.job.dir] || INDUSTRY_DIRS['1'];
         return '<p><b>'+esc(g.job.title || '（未命名職缺）')+'</b>（'+esc(dir.label)+'）</p>' +
