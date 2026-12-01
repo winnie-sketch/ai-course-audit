@@ -3287,7 +3287,7 @@
       coord:'大綱沒寫的規劃等級 → 教法建議存入標註，授課教師的教學計畫表教練據以陪老師設計；結果供初評前預評對照', life:'教育部指標或量尺改版時更新'},
     coach:{name:'教學計畫表教練 2.0', type:'半 agent（員工代理人）', purpose:'先陪授課教師設計怎麼教（學生做什麼、交什麼、怎麼評），培養未來人才 AI 能力；再如實寫進教學計畫表，自然達到輔導團 3 分',
       scope:'讀：學系標註、過去教學計畫、輔導團規準｜寫：只產生課程大綱檔，由老師自行上傳學校系統', owner:'維護：教務處｜確認：授課教師',
-      coord:'目標能力來自學系標註（課程標註助手）；試吃沿用初評前預評規準；落差名單來自初評前預評', life:'輔導團規準或學校課程大綱範本更新時更新'},
+      coord:'目標能力來自學系標註（課程標註助手）；預評沿用初評前預評規準；落差名單來自初評前預評', life:'輔導團規準或學校課程大綱範本更新時更新'},
     taste:{name:'初評前預評 2.0', type:'半 agent（領域代理人）', purpose:'依輔導團規準預評 115-2 課程；與學系標註落差大的課，自動排入第二輪複查',
       scope:'讀：課名＋合併大綱、62 個關鍵詞｜寫：初評結果（雲端「試菜員初評」分頁，須登入）；不改學系標註', owner:'維護：教務處',
       coord:'落差與證據不足處 → 學系（📣 請老師寫大綱）與授課教師（教學計畫表教練）', life:'輔導團提供新版提示詞或關鍵詞時更新'},
@@ -3975,8 +3975,8 @@
       '<label class="coach-lab">週次進度</label><div class="co-weeks">' + Array.from({length:18}, function(_, i){ var k = 'w' + (i + 1);
         return '<div><span>第 ' + (i + 1) + ' 週</span><textarea data-cf="' + k + '" rows="1">' + escapeHtml(coach.f[k] || '') + '</textarea></div>'; }).join('') + '</div></details>' +
       '<div id="coChecks" class="coach-checks"></div></div>';
-    h += '<div class="coach-step"><b>⑥ 試吃（選用）：用輔導團的評分提示詞看預估分數</b>' +
-      '<div class="chef-btns"><button type="button" class="btn" id="coTaste">複製試吃提示詞</button><button type="button" class="btn" id="coTastePaste">貼上試吃 CSV</button></div>' +
+    h += '<div class="coach-step"><b>⑥ 未來人才AI能力圖像課程預評（選用）：用輔導團的評分提示詞看預估分數</b>' +
+      '<div class="chef-btns"><button type="button" class="btn" id="coTaste">複製預評提示詞</button><button type="button" class="btn" id="coTastePaste">貼上預評 CSV</button></div>' +
       '<textarea id="coTastePr" readonly style="display:none;width:100%;min-height:80px;margin-top:8px;font-size:12px;"></textarea>' +
       '<div id="coTasteBox" style="display:none;"><textarea id="coTasteTa" style="width:100%;min-height:80px;margin-top:8px;font-size:12px;" placeholder="把 AI 回傳的 CSV 貼在這裡"></textarea>' +
       '<div class="chef-btns"><button type="button" class="btn primary" id="coTasteApply">看預估分數</button></div></div>' +
@@ -4049,7 +4049,7 @@
         '</tbody></table></div><div class="hint" style="margin:2px 0 0;">這是你的教學設計，建議另存給自己備課用；下載的教學計畫表只會包含寫進三欄的內容。</div></div>' : '') +
       (a.note ? '<div><b>教學計畫表教練的修改說明：</b>' + escapeHtml(a.note) + '</div>' : '') +
       (a.score ? '<div><b>教學計畫表教練自評（僅供參考）：</b>' + ['A','B','C','D'].map(function(dm){ var v = a.score[dm]; return DIM_NAME[dm] + ' <span class="ts-sc">' + escapeHtml(v === undefined ? '—' : String(v)) + '</span>' + (tg.indexOf(dm) >= 0 ? '<span class="hint" style="margin:0 6px 0 2px;">目標</span>' : ' '); }).join('') + '</div>' +
-        '<div class="hint" style="margin:2px 0 0;">自評是 AI 給自己打分，可能偏高。想知道輔導團大概會給幾分，請用 ⑥ 試吃，<b>開一個新的對話</b>再評一次。</div>' : '') +
+        '<div class="hint" style="margin:2px 0 0;">自評是 AI 給自己打分，可能偏高。想知道輔導團大概會給幾分，請用 ⑥ 預評，<b>開一個新的對話</b>再評一次。</div>' : '') +
       (a.pending.length ? '<div style="margin-top:4px;"><b>還沒確認、所以沒寫進去的事：</b><ul style="margin:2px 0 0 18px;padding:0;">' + a.pending.map(function(x){ return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul>' +
         '<div class="hint" style="margin:2px 0 0;">如果你實際有做，可以回 ③ 勾選或在 Gemini 回答後再請它輸出一次。</div></div>' : '') + '</div>';
   }
@@ -4114,7 +4114,7 @@
     var tpr = document.getElementById('coTastePr'), tmsg = document.getElementById('coTasteMsg'), tbox = document.getElementById('coTasteBox');
     document.getElementById('coTaste').onclick = function(){
       tpr.value = TASTER_PROMPT + '\n\n以下為本批課程（共 1 門）：\n\n【課程1】\n課程名稱：' + info.name + '〔' + info.code + '〕\n課程大綱：' + coachMerged(info).replace(/\s*\n\s*/g, ' ').trim();
-      coachCopy(tpr, tmsg, '已複製試吃提示詞！到 AI 貼上送出後，把回傳的 CSV 貼回來。');
+      coachCopy(tpr, tmsg, '已複製預評提示詞！到 AI 貼上送出後，把回傳的 CSV 貼回來。');
     };
     document.getElementById('coTastePaste').onclick = function(){ tbox.style.display = tbox.style.display === 'none' ? 'block' : 'none'; };
     document.getElementById('coTasteApply').onclick = function(){
@@ -5157,7 +5157,7 @@
       tag:['課程盤點（系主任、執秘）', '之前標過的一鍵沿用，只補標還沒標過的科目；可隨時修改。', '下一步：AI 賦能課程地圖'],
       comp:['AI 賦能課程地圖（系主任、執秘）', '1. 列出職業 → 2. 專業 AI 能力與承載課程 → 3. 產生地圖。', '完成 🎉'],
       ind:['AI 賦能課程地圖（系主任、執秘）', '產業對接已併入「AI 賦能課程地圖」，請改用該頁。', ''],
-      teacher:['授課教師｜教學計畫表', '依學系的 AI 標註寫教學目標、授課方式、成績評定 → 試吃預估分數 → 下載上傳學校系統。寫好的內容下學年可沿用。', ''],
+      teacher:['授課教師｜教學計畫表', '依學系的 AI 標註寫教學目標、授課方式、成績評定 → 預評分數 → 下載上傳學校系統。寫好的內容下學年可沿用。', ''],
       dash:['進度總覽', '依科目追蹤各學系三件事做到哪裡：課程架構調整、課程盤點、AI 賦能課程地圖。學系不需要操作這一頁。', '']
     };
     var b = B[VIEW]; var el = document.getElementById('stepBanner');
