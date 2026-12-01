@@ -3676,9 +3676,32 @@
 
   /* ---------- 115-2 評分對象：由 115 學年度四年課程計畫表的下學期科目推得（115-2 開課資料匯入前） ---------- */
   var EVAL = {label:'115-2', ay:'115', term:'下學期', planYear:'115', sem:'下'};
+  // 共同課程：固定共課不分學期全部列出（兩學期都會開）；其他共同課程（含興趣自選）依開課資料列出
+  var _cmEval = {};
+  function commonEvalCourses(track){
+    var campus = commonCampusOf(track), key = COURSES.length + '|' + (PLAN_DATA ? PLAN_DATA.rows.length : 0);
+    if(_cmEval[track] && _cmEval[track].key === key) return _cmEval[track].list;
+    var out = [], seen = {}, free = {};
+    (PLAN_DATA ? PLAN_DATA.rows : []).forEach(function(r){
+      if(r['系所'] !== track || r['入學學年度'] !== EVAL.planYear) return;
+      var code = r['學科代碼']; if(!code || seen[code]) return; seen[code] = 1;
+      out.push({code:code, name:String(r['科目名稱']).replace(/^[A-Z0-9]{5}-/, ''), grade:r['年級'], cat:r['類別']});
+    });
+    COURSES.forEach(function(c){
+      if(c.college !== '共同課程委員會' || c.campus !== campus) return;
+      var code = String(c.code || '').slice(1, 7); if(!code || seen[code]) return;
+      var t = c.academicYear + '-' + (c.term === '上學期' ? '1' : c.term === '下學期' ? '2' : '暑');
+      var f = free[code] || (free[code] = {code:code, name:c.name, grade:'', cat:'其他', free:true, last:''});
+      if(t > f.last){ f.last = t; f.name = c.name; f.unit = c.dept; }
+    });
+    Object.keys(free).forEach(function(k){ out.push(free[k]); });
+    _cmEval[track] = {key:key, list:out};
+    return out;
+  }
   function evalCourses(track){
     var seen = {}, out = [];
     if(!PLAN_DATA || !track) return out;
+    if(isCommonDept(track)) return commonEvalCourses(track);
     PLAN_DATA.rows.forEach(function(r){
       if(r['系所'] !== track || r['入學學年度'] !== EVAL.planYear) return;
       if(r['學期'] !== EVAL.sem && !(r['上下對開'] === 'Y' && r['學期'] === '上')) return;
@@ -4042,7 +4065,7 @@
     var c = coachCourses().filter(function(x){ return x.code === coach.code; })[0];
     if(!c) return null;
     var sy = evalSyllabus(c.code), t = TAGS[c.code];
-    return {code:c.code, name:c.name, summary:sy ? String(sy.summary || '') : '', src:sy ? sy.src : '', dims:deptDims(c.code), tag:t, d116:status116(c.code, planSel.track)};
+    return {code:c.code, name:c.name, summary:sy ? String(sy.summary || '') : '', src:sy ? sy.src : '', dims:deptDims(c.code), tag:t, d116:status116(c.code, planSel.track), free:!!c.free, common:isCommonDept(planSel.track)};
   }
   function coachGrade(){ var g = {}; GRADE_PARTS.forEach(function(x){ g[x[0]] = {method:coach.f['m' + x[0]], pct:coach.f['p' + x[0]]}; }); return g; }
   function coachMerged(info){ return mergeSyllabus({summary:info.summary, obj:coach.f.obj, appr:coach.f.appr, grade:gradingText(coachGrade())}); }
@@ -4108,6 +4131,7 @@
       '現在請從第 1 步開始。', '',
       '==========', '【課程資料】', '科目名稱：' + info.name,
       '課程概要（學系訂定，僅供參考，不得修改）：' + (info.summary ? String(info.summary).replace(/\s*\n\s*/g, ' ') : '（無）')];
+    if(info.free) L.push('這門是通識興趣自選或其他共同課程，沒有預先訂定的 AI 能力目標；請依教師實際的教學設計判斷，教師沒有要帶 AI 活動就不要硬加。');
     if(info.dims){
       L.push('學系希望這門課培養的 AI 能力：' + ['A','B','C','D'].filter(function(dm){ return info.dims[dm]; }).map(function(dm){ return dm + ' ' + DIM_NAME[dm] + '（' + LEVEL_PLAIN[info.dims[dm]] + '）'; }).join('；'));
       var st = info.tag && info.tag.stmt ? Object.keys(info.tag.stmt).filter(function(k){ return String(info.tag.stmt[k] || '').trim(); }) : [];
@@ -4230,7 +4254,14 @@
     if(planSel.track) ensureSylFor(planSel.track);
     var h = '<div class="coach-step"><b>① 選課程</b>' +
       '<div class="chef-btns"><select id="coSel" style="min-width:240px;"><option value="">— 選擇 ' + EVAL.label + ' 課程（' + list.length + ' 門）—</option>' +
-      list.map(function(c){ return '<option value="' + escapeHtml(c.code) + '"' + (c.code === coach.code ? ' selected' : '') + '>' + escapeHtml(c.name) + '（' + escapeHtml(c.code) + '）</option>'; }).join('') + '</select>' +
+      (function(){
+        var opt = function(c){ return '<option value="' + escapeHtml(c.code) + '"' + (c.code === coach.code ? ' selected' : '') + '>' + escapeHtml(c.name) + '（' + escapeHtml(c.code) + (c.last ? '・最近開課 ' + escapeHtml(c.last) : '') + '）</option>'; };
+        if(!isCommonDept(planSel.track)) return list.map(opt).join('');
+        return [['特色課程','特色課程'], ['基礎課程','基礎課程'], ['賦能課程','賦能課程'], ['其他','興趣自選與其他共同課程（依過去開課資料）']].map(function(g){
+          var it = list.filter(function(c){ return c.cat === g[0]; });
+          return it.length ? '<optgroup label="' + escapeHtml(g[1]) + '">' + it.map(opt).join('') + '</optgroup>' : '';
+        }).join('');
+      })() + '</select>' +
       '</div>' +
       (isPlanMode() && planSel.track ? coachGridHtml(planSel.track) : '') + '</div>';
     if(coach.code){
@@ -4246,10 +4277,10 @@
     }
     if(!info){ el.innerHTML = h + '<div class="hint">選好課程後，會帶出學系訂的課名、概要與 AI 能力標註。</div>'; bindCoach(null); return; }
     var hName = keytermHits(info.name + '\n' + info.summary);
-    h += '<div class="coach-step" id="coStep2"><b>② 學系訂的內容（不能改）</b>' +
+    h += '<div class="coach-step" id="coStep2"><b>② ' + (info.common ? '共同課程' : '學系') + '訂的內容（不能改）</b>' +
       '<div class="coach-ro"><div><b>科目名稱：</b>' + escapeHtml(info.name) + (info.d116 ? ' ' + DEL116_TAG : '') + '</div><div><b>課程概要' + (info.src ? '（取自 ' + escapeHtml(info.src) + ' 開課資料）' : '') + '：</b>' + (info.summary ? escapeHtml(info.summary) : '（系統內尚無概要）') + '</div>' +
       '<div><b>AI 關鍵詞：</b>' + (hName.length ? '已命中「' + escapeHtml(hName.join('、')) + '」，初篩會通過。接下來請把學生實際做的 AI 活動寫進授課方式與成績評定，輔導團才會判定這門課有培養 AI 能力。' :
-        '<span class="ts-flag" style="display:inline;">課名與概要都沒有 AI 關鍵詞</span>，教學目標一定要寫出「AI」或「生成式AI」等詞，否則初篩不會通過。') + '</div>' +
+        (info.free ? '課名與概要沒有 AI 關鍵詞。若這門課有 AI 活動，教學目標要寫出「AI」或「生成式AI」等詞，初篩才會通過。' : '<span class="ts-flag" style="display:inline;">課名與概要都沒有 AI 關鍵詞</span>，教學目標一定要寫出「AI」或「生成式AI」等詞，否則初篩不會通過。')) + '</div>' +
       deptExpectHtml(info) +
       '</div></div>';
     h += '<div class="coach-step"><b>③ 先設計怎麼教：選這門課要帶學生做的 AI 學習活動</b><div class="hint" style="margin:2px 0 6px;">重點不是在計畫表裡提到 AI，而是<b>學生真的在活動、作業或評量中練到這項能力</b>。每項活動都附「怎麼教」：學生做什麼、交出什麼、怎麼評。選你真的會做的；不確定怎麼做，可以先不勾，④ 的教學計畫表教練會先陪你設計，再寫進教學計畫表。學系期待較高的能力排在前面。</div>' +
@@ -4299,8 +4330,23 @@
     bindCoach(info);
   }
   // 食譜教練第一步：115 新生入學課程計畫表，115-2 的課可點選
+  function commonCoachGridHtml(track){
+    var list = evalCourses(track), fixed = list.filter(function(c){ return !c.free; }), nFree = list.length - fixed.length;
+    var cats = [['特色課程','特色課程'], ['基礎課程','基礎課程'], ['賦能課程','賦能課程']];
+    return '<div class="hint" style="margin:8px 0 4px;"><b>共同課程</b>：下列課程兩學期都會開，都可以點選。🤖＝共同課程委員會標註「涉及 AI」，請優先寫清楚這些課的 AI 活動。<br>' +
+      '<b>興趣自選與其他共同課程</b>（' + nFree + ' 門）：請用上方選單選。目前依過去開課資料列出，' + EVAL.label + ' 開課資料匯入後會更新；沒有委員會訂的 AI 目標，由授課教師依課程自訂。</div>' +
+      '<div class="table-wrap co-grid-wrap" style="max-height:none;"><table class="co-grid"><tbody>' + cats.map(function(ct){
+        var it = fixed.filter(function(c){ return c.cat === ct[0]; });
+        if(!it.length) return '';
+        return '<tr class="co-now"><th style="white-space:nowrap;width:90px;">' + ct[1] + '</th><td><div style="display:flex;flex-wrap:wrap;gap:6px;">' + it.map(function(c){
+          var t = TAGS[c.code], ai = t && t.ai === true;
+          return '<button type="button" class="co-chip' + (ai ? ' ai' : '') + (c.code === coach.code ? ' sel' : '') + '" data-cocode="' + escapeHtml(c.code) + '" title="' + escapeHtml(c.name + '（' + c.code + '）') + '" style="width:auto;margin:0;">' + (ai ? '🤖 ' : '') + escapeHtml(c.name) + '</button>';
+        }).join('') + '</div></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
   function coachGridHtml(track){
     if(!PLAN_DATA || !track) return '';
+    if(isCommonDept(track)) return commonCoachGridHtml(track);
     var rows = PLAN_DATA.rows.filter(function(r){ return r['系所'] === track && r['入學學年度'] === EVAL.planYear && r['類別'] !== '校必'; });
     if(!rows.length) return '';
     var ev = {}; evalCourses(track).forEach(function(c){ ev[c.code] = 1; });
@@ -4338,6 +4384,11 @@
     return Object.keys(st).filter(function(k){ return k.charAt(0) === dm && String(st[k] || '').trim(); }).map(function(k){ return String(st[k]).trim(); });
   }
   function deptExpectHtml(info){
+    if(info.free) return '<div><b>AI 能力：</b>這門是興趣自選或其他共同課程，沒有共同課程委員會訂的 AI 目標，<b>由授課教師依課程內容自訂</b>。請在 ③ 勾選你真的會帶學生做的 AI 活動；不涉及 AI 也可以照常寫教學計畫表。</div>';
+    if(info.common) return deptExpectHtmlRaw(info).replace(/學系/g, '共同課程委員會');
+    return deptExpectHtmlRaw(info);
+  }
+  function deptExpectHtmlRaw(info){
     if(!info.tag) return '<div><b>學系的期待：</b>學系還沒有標註這門課。</div>';
     if(info.tag.ai === false || !info.dims) return '<div><b>學系的期待：</b>學系標註這門課<b>不涉及 AI</b>。若你的課實際有 AI 活動，請與學系聯繫。</div>';
     var ds = ['A','B','C','D'].filter(function(dm){ return (info.dims[dm] || 0) >= 1; }).sort(function(a, b){ return info.dims[b] - info.dims[a]; });
