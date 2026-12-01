@@ -1,4 +1,8 @@
-<title>操作手冊｜課程標註未來人才AI能力圖像系統</title>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>操作手冊｜課程灶咖</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   :root{
@@ -100,180 +104,260 @@
   .exec-callout .eyebrow2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--warning);font-weight:700;margin-bottom:6px;}
   .exec-callout p{margin:0 0 10px;font-size:13.5px;color:var(--ink-2);}
   .exec-callout a{color:var(--accent);font-weight:700;text-decoration:none;}
+  .card p{margin:0 0 10px;font-size:14px;}
+  .card p:last-child{margin-bottom:0;}
 </style>
-
+</head>
+<body>
 <div class="wrap">
-  <div class="eyebrow">實踐大學</div>
-  <h1>課程標註未來人才AI能力圖像系統操作手冊</h1>
-  <div class="lede">給各系所承辦人／授課教師使用：依「未來人才 AI 能力圖像－高教學生培育目標」四面向 11 項指標，盤點課程與 AI 能力之關聯程度。全程約 3–5 分鐘可完成一門課程的填寫。</div>
+  <div class="eyebrow">實踐大學 教務處</div>
+  <h1>課程灶咖操作手冊</h1>
+  <div class="lede">AI 賦能課程盤點系統。給學系主任、學系執行秘書、授課教師使用：學系篇「把課排好」（課程架構調整、課程盤點、AI 賦能課程地圖），教師篇「把課教好」（教學計畫表）。</div>
 
   <div class="exec-callout">
     <div class="eyebrow2">主管只看這裡</div>
-    <p>如果您是系主任、院長或校長，不需要操作填表，只要掌握系所／學院／校區／全校的盤點進度，請直接看
-      <a href="#dashboard">「五、查看儀表板」</a>。網站打開後預設就會顯示全校總覽，不用另外設定。</p>
+    <p>系主任、院長、校長不需要操作。打開網站首頁就是「AI 賦能儀表板」，免登入，可以從全校看到學院、學系的 AI 能力分布與盤點進度。詳見<a href="#dashboard">「六、儀表板與匯出」</a>。</p>
   </div>
 
   <div class="toc">
     <div class="toc-title">本手冊內容</div>
-    <a href="#start">一、開始使用</a>
-    <a href="#fill">二、如何填寫一門課程</a>
-    <a href="#rubric">三、11 項指標與 0–5 級判定標準</a>
-    <a href="#status">四、儲存草稿 vs 標記完成</a>
-    <a href="#dashboard">五、查看儀表板與彙整結果</a>
-    <a href="#faq">六、常見問題</a>
-    <a href="#contact">七、需要協助</a>
+    <a href="#start">一、開始使用：網址、選學系、登入與權限</a>
+    <a href="#plan">二、學系篇 ①：116 課程架構調整</a>
+    <a href="#tag">三、學系篇 ②：課程盤點（科目標註）</a>
+    <a href="#map">四、學系篇 ③：產業對接與 AI 賦能課程地圖</a>
+    <a href="#teacher">五、教師篇：教學計畫表</a>
+    <a href="#dashboard">六、儀表板與匯出</a>
+    <a href="#agents">七、AI 助手怎麼用</a>
+    <a href="#rubric">八、11 項指標與 0–5 級判定標準</a>
+    <a href="#faq">九、常見問題</a>
+    <a href="#contact">十、需要協助</a>
   </div>
 
   <section id="start">
     <h2>一、開始使用</h2>
     <ol class="step-list">
-      <li class="step"><span class="step-num"></span>
-        <div class="step-body">
-          <p>開啟系統網址：<a href="https://sites.google.com/g2.usc.edu.tw/aicourse/%E9%A6%96%E9%A0%81" target="_blank" rel="noopener">sites.google.com/g2.usc.edu.tw/aicourse</a>。</p>
-        </div>
-      </li>
-      <li class="step"><span class="step-num"></span>
-        <div class="step-body">
-          <p>在左側依序選擇：<b>1．學年度 → 2．校區 → 3．學院 → 4．系所</b>。四層都選完後，該系所的課程清單會自動出現。</p>
-          <p class="hint">學年度預設是「115學年度第1學期」，也就是本次要盤點的對象，不用另外調整；下拉選單裡的114學年度是上學期已完成的盤點資料，本次請維持選擇115學年度。若您是從系所專屬連結進入，系統可能已自動幫您選好、並鎖定選單，此步驟可略過。</p>
-        </div>
-      </li>
-      <li class="step"><span class="step-num"></span>
-        <div class="step-body">
-          <p>在課程清單中，可用上方搜尋框找課程或教師名稱，也可用「全部／必修／選修」篩選，找到要填寫的課程後點一下該列即可展開填寫表單。</p>
-        </div>
-      </li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>開啟網站：<a href="https://winnie-sketch.github.io/ai-course-audit/" target="_blank" rel="noopener">winnie-sketch.github.io/ai-course-audit</a>。首頁是 AI 賦能儀表板；按「全校儀表板與完整功能（教務處）」進入完整功能。</p>
+        <p class="hint">從教務處提供的學系專屬連結進入時，系統會自動選好並鎖定校區、學院、學系，可略過下一步。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>在左側依序選擇：<b>1．開課學年度 → 2．校區 → 3．學院 → 4．系所</b>。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>查看不需要登入。要<b>新增、修改、刪除</b>，先按左下角「以 G2 帳號登入（編輯需要）」，在跳出的視窗用實踐大學 G2 帳號登入。</p>
+        <p class="hint">登入成功後，左下角會顯示您的帳號與「可編輯：○○學系」。登入約 8 小時後會失效，屆時再登入一次即可。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p><b>只能修改自己的學系。</b>每個帳號能改哪個學系，依教務處的權限名單（學系主任、學系執行秘書）。其他學系的資料看得到，但學系名稱旁會出現「🔒 僅能查看」，不能新增、修改或刪除。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>選好學系後，上方有兩列按鈕：</p>
+        <p class="hint">第一列：學系儀表板、學院儀表板、校區儀表板、全校儀表板、學程組合。<br>第二列（學系的工作）：116 課程架構調整、課程盤點（補標）、產業對接、AI 賦能課程地圖、授課教師：教學計畫表。</p>
+      </div></li>
     </ol>
   </section>
 
-  <section id="fill">
-    <h2>二、如何填寫一門課程</h2>
+  <section id="plan">
+    <h2>二、學系篇 ①：116 課程架構調整</h2>
+    <p>116 學年度課程計畫表以 115 學年度為底稿，學系在網站上直接調整，系統自動檢核學分並列出異動。</p>
     <ol class="step-list">
-      <li class="step"><span class="step-num"></span>
-        <div class="step-body">
-          <p><b>參考課程大綱</b>：課程明細最上方會顯示該課程的課程大綱，不確定這門課跟 AI 有沒有關聯時，可以先展開看看課程原本規劃的教學內容。</p>
-        </div>
-      </li>
-      <li class="step"><span class="step-num"></span>
-        <div class="step-body">
-          <p><b>課程是否涉及 AI</b>：判斷這門課的教學內容、活動、作業或評量，是否涉及 AI 的理解、使用或應用。<b>點選後系統會立刻自動存檔</b>，不用再另外按儲存，就算今天只做完這一步、沒空往下填 11 項指標，也已經是有效的盤點紀錄。</p>
-          <p class="hint">選「完全不涉及 AI」的課程，不需再往下填 11 項指標，這門課即視為已判定完畢。</p>
-        </div>
-      </li>
-      <li class="step"><span class="step-num"></span>
-        <div class="step-body">
-          <p><b>逐項勾選 11 項指標關聯程度</b>：畫面會列出 A、B、C、D 四個面向、共 11 項指標，每項指標點選 0～5 其中一個等級。詳細判定標準見下方第三節，表單裡也有同樣的說明可隨時展開查看。填到一半也可以先「儲存草稿」，畫面上會顯示目前已完成幾項、還缺哪幾項，之後回來能馬上接著填。</p>
-        </div>
-      </li>
-      <li class="step"><span class="step-num"></span>
-        <div class="step-body">
-          <p><b>填寫教學與評量方式（3 級以上建議填寫）</b>：任一指標勾選 3 級（含）以上，畫面會自動出現該指標的說明欄位，請簡要說明對應的教學活動、學生產出或評量方式，避免只是隨意點等級、卻沒有真正對應的教學內容。這是建議填寫，未填寫仍可以按「標記完成」。2 級以下不需填寫。</p>
-        </div>
-      </li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>點「116 課程架構調整」，再選「116 學年度（調整中）」。「115 學年度（現行）」可對照。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>按「✏️ 編輯」才能調整：</p>
+        <p class="hint">・<b>改類別</b>：把科目卡片拖到另一列，例如系必 → 系選，就是必修改選修。<br>・<b>改年級學期</b>：拖到另一欄。<br>・<b>改名稱、學分或刪除</b>：點科目卡片。<br>・<b>新增科目</b>：按每格右下角「＋」；還沒有學科代碼的新設科目，用「新增新設科目」，會標示「新設」「代碼待編」。<br>・做錯了按「↶ 復原」。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>上方的學分規範（畢業總學分、校訂必修、院訂必修、系訂必修、選修等）會即時檢核，符合的項目顯示綠色勾。下方「異動清單」依與 115 學年度的差異自動產生；勾「只看異動」可以只看有變動的科目。</p>
+        <p class="hint">課程更名會以「刪除舊科目＋新增新科目」兩列呈現。新增的新編學科代號請先至 CA0201 學科名稱代號設定；新增（含更名）及調整學分數的科目需檢附教學計畫表。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>調整完按「完成編輯」，再按「✓ 確認存檔」。確認後會鎖定，可按「⬇ 匯出課程計畫表（Excel，可列印）」送系、院、校課程委員會審議。需要再修改時，按「解除確認（繼續編輯）」。</p>
+        <p class="hint">畫面會顯示雲端版本的存檔時間與存檔帳號。</p>
+      </div></li>
     </ol>
   </section>
 
-  <section id="rubric">
-    <h2>三、11 項指標與 0–5 級判定標準</h2>
-    <p>每一項指標都用同一套 0–5 級量尺判定，數字越大代表該能力在這門課中的比重越高：</p>
-    <div class="table-wrap">
-      <table class="rubric-table">
-        <thead><tr><th>等級</th><th>判定標準</th></tr></thead>
-        <tbody>
-          <tr><td><span class="lv-badge">0</span></td><td>教學內容、活動與評量完全未涉及此項能力。</td></tr>
-          <tr><td><span class="lv-badge">1</span></td><td>僅在課堂中偶爾提及或簡短介紹，未安排任何練習、作業或評量。</td></tr>
-          <tr><td><span class="lv-badge">2</span></td><td>課程中有小部分單元或作業觸及此能力，屬輔助性質、非教學重點。</td></tr>
-          <tr><td><span class="lv-badge">3</span></td><td>課程明確安排至少一項教學活動、作業或評量對應此能力，但非主要學習目標。</td></tr>
-          <tr><td><span class="lv-badge">4</span></td><td>此能力是課程重要學習目標之一，有專門設計的教學單元與對應評量方式。</td></tr>
-          <tr><td><span class="lv-badge">5</span></td><td>此能力是本課程的核心目標，貫穿整體教學設計、主要活動與評量方式。</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="hint" style="margin-top:10px;background:var(--warning-bg);color:var(--warning);font-weight:700;padding:10px 13px;border-radius:9px;">提醒：任一指標勾選<b>3．中度關聯以上</b>，請接著說明對應之教學活動、學生產出或評量方式（即「教學與評量方式」）。這是建議填寫，未填寫仍可以標記完成。</p>
-
+  <section id="tag">
+    <h2>三、學系篇 ②：課程盤點（科目標註）</h2>
+    <p>依校務系統四年課程計畫表（CE0901），以<b>學科代碼</b>為單位，標註每一門科目培養哪些 AI 能力。</p>
+    <ol class="step-list">
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>點「課程盤點（補標）」，選學年度（115 或 116）。表格依年級、學期列出本系必選修科目。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p><b>先處理沿用的標註。</b>過去依開課課號完成的盤點，已自動沿用到對應科目（取最近一次），狀態是「待確認」；如果幾次盤點的結果不同，會標「不一致」，請特別檢查。</p>
+        <p class="hint">沒有問題可以按「✓ 沿用全部已標註」一次確認；之後仍可點科目修改。系統不會替學系確認。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p><b>點科目標註。</b>下方會出現標註面板：</p>
+        <p class="hint">・<b>課程大綱</b>：取自最近一次開課，作為判斷依據；沒有或要更新時，按「✏️ 填寫／修改課程大綱」。<br>・<b>課程是否涉及 AI</b>（必填）：完全不涉及 AI 的科目，選「本課程完全不涉及 AI」即可。<br>・<b>11 項指標</b>：每項點選 0～5 級，判定標準見<a href="#rubric">第八節</a>。<br>・<b>教學與評量方式</b>：任一指標 3 級以上，建議說明對應的教學活動、學生產出或評量方式。<br>・按「儲存草稿」暫存，或按「確認標註」完成。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>需要建議時，可用面板上方的<b>課程標註助手</b>起草等級、具體能力表述與教學評量方式，做法見<a href="#agents">第七節</a>。貼回後不會覆蓋已填的內容，請逐項確認再存檔。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>右側可看「系所能力剖面」雷達圖、「單一課程剖面」與「科目標註進度」。</p>
+      </div></li>
+    </ol>
+    <h3>標完之後（選用）</h3>
     <div class="card">
-      <h3>四大能力面向（每面向下轄 2–3 項細項指標）</h3>
-      <div class="dim-legend">
-        <div class="dim-item" style="background:var(--dim-a-bg);"><div><b style="color:var(--dim-a)">A．運用 AI 學習的能力</b>掌握並善用 AI 工具、以 AI 協助自主與終身學習</div></div>
-        <div class="dim-item" style="background:var(--dim-b-bg);"><div><b style="color:var(--dim-b)">B．負責任使用 AI 的能力</b>AI 倫理法律素養、資安風險意識、社會影響判斷</div></div>
-        <div class="dim-item" style="background:var(--dim-c-bg);"><div><b style="color:var(--dim-c)">C．運用 AI 解決問題的能力</b>AI 分析問題、整合設計解方、人機協作實踐</div></div>
-        <div class="dim-item" style="background:var(--dim-d-bg);"><div><b style="color:var(--dim-d)">D．AI 無法取代的能力</b>價值判斷與決策、社會關懷與同理心、真實世界洞察與創造力</div></div>
-      </div>
+      <p><b>AI 能力缺口檢查助手</b>：把四年攤開，找出哪項 AI 能力還沒有課程培養，提出觀察與值得在課程委員會討論的問題。它不會點名或指定科目，要補哪門課由學系決定。</p>
+      <p><b>概要修訂助手</b>：依學系的標註起草修訂後的課程概要，讓 AI 能力明確寫進概要，供課程委員會審議。</p>
+      <p><b>🔎 初評前預評</b>：用「AI人才培育協作輔導團」的課程評分提示詞（原文不修改），把有課程大綱的科目分批交給學校帳號的 Gemini，貼回結果後存檔。結果只供參考，不會改動學系的標註；系統會列出學系標註與預評差距較大的科目，以及大綱的證據不足處，方便補寫大綱或調整標註。大綱未出現 AI 關鍵詞的科目依「0 分原則」直接判 0，不必送出。</p>
     </div>
   </section>
 
-  <section id="status">
-    <h2>四、儲存草稿 vs 標記完成</h2>
-    <div class="status-row">
-      <span class="status-chip"><span class="dot" style="background:var(--muted)"></span>未開始</span>
-      <span class="status-chip"><span class="dot" style="background:var(--warning)"></span>草稿中</span>
-      <span class="status-chip"><span class="dot" style="background:var(--good)"></span>已完成 ／ 不涉及 AI</span>
+  <section id="map">
+    <h2>四、學系篇 ③：產業對接與 AI 賦能課程地圖</h2>
+    <h3>產業對接：列出職業</h3>
+    <ol class="step-list">
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>點「產業對接」，按「＋ 新增職缺：現有工作導入 AI」或「＋ 新增職缺：AI 帶來的新工作」，列出畢業生可能從事的職業。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>為每個職業勾選要修的課。系統在「能力缺口分析」標出各職業在 11 項能力的支撐情形。</p>
+        <p class="hint">可產生「職涯進路課程地圖」，或按「⬇ 下載 Excel（職業 × 課程 × AI 能力）」。職缺設定需登入後才會存到雲端。</p>
+      </div></li>
+    </ol>
+    <h3>AI 賦能課程地圖：專業 AI 能力與承載課程</h3>
+    <ol class="step-list">
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>點「AI 賦能課程地圖」，在「2. 專業 AI 能力與承載課程」列出本系 3～6 項專業 AI 能力。</p>
+        <p class="hint">可請<b>專業 AI 能力起草助手</b>起草：它會讀本系學生核心能力、課程、AI 標註與產業對接職業，提出 3～6 項草稿。貼回後新增為「AI建議草稿」，不覆蓋已有的能力，也不會代勾承載課程。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>每項能力按「編輯」修改，再按「確認採用」。依三個發展層次，勾選各層次的承載課程。</p>
+        <p class="hint">系統會依標註提示，例如「A-1 達 3 級，1 年級 → 建議層次一」，供參考；採用哪一項、放哪門課，由學系決定。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>完成後按「🗺️ 產生 AI 賦能課程地圖」，可列印或下載。</p>
+      </div></li>
+    </ol>
+  </section>
+
+  <section id="teacher">
+    <h2>五、教師篇：教學計畫表</h2>
+    <p>「授課教師：教學計畫表」把輔導團的評分規準，從「事後打分」轉成「事前陪伴」：先陪老師設計學生真的練得到 AI 能力的教學，再寫進教學計畫表。<b>免登入、不存檔</b>，兼任教師也可以使用。</p>
+    <div class="card">
+      <p><b>學系端：📣 請老師寫大綱</b>　列出要請老師寫大綱的課程與進度，還沒寫的會標出來；按「複製給老師的通知文字」即可轉寄給老師。</p>
     </div>
-    <p style="margin-top:14px;"><b>是否涉及 AI（點選當下自動存檔）</b>：只要點過「涉及 AI」或「不涉及 AI」，系統就會自動記錄並同步到雲端，計入儀表板的「<b>AI 涉入判定進度</b>」。這一步不用額外按任何按鈕。</p>
-    <p><b>儲存草稿</b>：只存在您目前使用的瀏覽器裡，尚未送出，之後可以隨時回來繼續修改，但不會計入「盤點完成率」，其他系所同仁與主管也看不到細節。</p>
-    <p><b>標記完成</b>：11 項指標都勾選後，點這個按鈕，系統會把完整結果送到校務雲端試算表，並立即反映在系所、學院、校區、全校四個層級的儀表板統計中（3 級以上建議補教學與評量方式說明，但未填寫不影響標記完成）。<b>正式送出請務必點「標記完成」，只存草稿不會被算進「盤點完成率」。</b></p>
-    <p class="hint">同一門課可以重複「標記完成」修改後再送出，系統會以最新一次送出的內容為準。</p>
+    <ol class="step-list">
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p><b>① 選課程</b>：下學期的課可以點選；標 🤖 的是學系標註「涉及 AI」的課，請優先寫清楚這些課的 AI 活動。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p><b>①-2 選起點</b>：從過去學期帶入、從空白開始，或上傳自己的課程大綱檔。不用先到學校系統下載空白檔。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p><b>② 學系訂的內容</b>：科目名稱、課程概要與學系的標註，由學系訂定，這裡不能改。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p><b>③ 先設計怎麼教</b>：勾選這門課真的會帶學生做的 AI 學習活動，每項都附「怎麼教」（學生做什麼、交出什麼、怎麼評）。不確定可以先不勾。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p><b>④ 教學計畫表教練</b>：按「複製提示詞」，貼到 Gemini（學校帳號或個人帳號，ChatGPT 也可以）。教練會先陪您設計教學，再起稿、自評，不夠的地方會直接問您（例如「第幾週學生用 AI 做什麼？」）。照實回答，沒做的事回答「沒有」，它不會幫您編；最多問 3 輪。最後把它給的 JSON 按「貼上最後的 JSON」貼回。</p>
+        <p class="hint">提示詞只有課程資訊，請勿貼入學生個資。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p><b>⑤ 確認內容與健檢</b>：教學目標、授課方式、成績評定可以直接修改，健檢結果即時更新。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p><b>⑥ 試吃（選用）</b>：按「複製試吃提示詞」，用輔導團的評分提示詞看預估分數，再「貼上試吃 CSV」。</p>
+      </div></li>
+      <li class="step"><span class="step-num"></span><div class="step-body">
+        <p>按「下載填好的課程大綱檔」，上傳學校系統即可。只會寫入帶入或修改過的欄位，其他欄位維持原樣。</p>
+        <p class="hint">本頁不存檔，重新整理就會清空，請在下載後再離開。</p>
+      </div></li>
+    </ol>
   </section>
 
   <section id="dashboard">
-    <h2>五、查看儀表板與彙整結果</h2>
-    <p>打開網站不用選任何東西，<b>預設就是「115學年度・全校儀表板」總覽畫面</b>。頁面上方有四個頁籤，可以切換看不同範圍；儀表板顯示的一律是左側目前選定的學年度資料，不會把不同學年度混在一起計算。</p>
+    <h2>六、儀表板與匯出</h2>
     <div class="dim-legend">
-      <div class="dim-item" style="background:var(--surface-raised);border:1px solid var(--border);"><div><b>全校儀表板</b>一進網站就會看到，全校總體進度，不需要做任何選擇</div></div>
-      <div class="dim-item" style="background:var(--surface-raised);border:1px solid var(--border);"><div><b>校區儀表板</b>點左側「校區」選單後查看，該校區內各學院的比較</div></div>
-      <div class="dim-item" style="background:var(--surface-raised);border:1px solid var(--border);"><div><b>學院儀表板</b>再點「學院」選單後查看，該學院內各系所的比較</div></div>
-      <div class="dim-item" style="background:var(--surface-raised);border:1px solid var(--border);"><div><b>學系儀表板</b>選到「系所」後會自動跳過來，也是實際填課程的地方</div></div>
+      <div class="dim-item" style="background:var(--surface-raised);border:1px solid var(--border);"><div><b>AI 賦能儀表板（首頁）</b>免登入。從全校、學院到學系，看課程如何培養 AI 能力。</div></div>
+      <div class="dim-item" style="background:var(--surface-raised);border:1px solid var(--border);"><div><b>學系／學院／校區／全校儀表板</b>課程總數、AI 涉入判定進度、盤點完成率，以及各院系的強弱項與可參考的做法。</div></div>
+      <div class="dim-item" style="background:var(--surface-raised);border:1px solid var(--border);"><div><b>匯出</b>各層級都有「匯出資料（CSV）」與「匯出AI能力圖像規劃書（草稿）」。</div></div>
+      <div class="dim-item" style="background:var(--surface-raised);border:1px solid var(--border);"><div><b>學程組合</b>依目標能力，從已完成盤點的課程組合學分學程、微學程或跨域課群；學分數等條件請依本校規定自行設定，結果僅供討論參考。</div></div>
     </div>
+  </section>
 
+  <section id="agents">
+    <h2>七、AI 助手怎麼用</h2>
+    <p>網站上的 AI 助手都只<b>起草</b>，結果是草稿，由學系或教師確認後才生效。AI 助手不會代學系勾選承載課程，送給 AI 的資料不含教師姓名與信箱。</p>
+    <div class="table-wrap"><table class="rubric-table">
+      <tr><th>AI 助手</th><th>在哪裡</th><th>做什麼</th></tr>
+      <tr><td>課程標註助手</td><td>課程盤點的標註面板</td><td>起草 11 項指標等級、具體能力表述與教學評量方式</td></tr>
+      <tr><td>AI 能力缺口檢查助手</td><td>課程盤點「標完之後」</td><td>找出四年 AI 能力缺口，提出討論問題</td></tr>
+      <tr><td>概要修訂助手</td><td>課程盤點「標完之後」</td><td>起草修訂後的課程概要</td></tr>
+      <tr><td>初評前預評</td><td>課程盤點上方</td><td>依輔導團評分規準模擬初評，只供參考</td></tr>
+      <tr><td>專業 AI 能力起草助手</td><td>AI 賦能課程地圖</td><td>起草 3～6 項專業 AI 能力</td></tr>
+      <tr><td>教學計畫表教練</td><td>授課教師：教學計畫表</td><td>陪老師設計 AI 教學，寫進教學計畫表</td></tr>
+    </table></div>
+    <h3>兩種用法</h3>
     <div class="card">
-      <h3>畫面上兩個「進度」代表不同意思，看數字前先分清楚</h3>
-      <p style="margin:0 0 8px;"><b>AI 涉入判定進度</b>：全校（或該系所／學院）有多少比例的課程，至少已經判定過「涉及 AI」或「不涉及 AI」——這是最基本的第一步，數字越高代表越多課程已經被看過一次。</p>
-      <p style="margin:0;"><b>指標填答完整度</b>：對已判定「涉及 AI」的課程，11 項指標「有沒有都選了等級數字」的比例，不檢查教學與評量方式說明是否補齊，也不需要按過「標記完成」。</p>
-      <p style="margin:6px 0 0;"><b>盤點完成率</b>：一定要按過「標記完成」才算，按之前系統只會檢查 11 項指標是否都選了（3 級以上建議補教學與評量方式說明，但不會擋下標記完成）。所以常見的情況是「指標填答完整度」已經 100%，「盤點完成率」卻還是 0%——代表指標都選好了，但還沒按下標記完成，並不是資料有問題。</p>
-      <p class="hint" style="margin-top:10px;">簡單說：前者看「有沒有先過一遍」，後者看「做得多細」。剛開始推動時，通常「AI 涉入判定進度」會先衝高，「盤點完成率」再慢慢跟上，都是正常現象。</p>
+      <p><b>2.0：複製貼上</b>　① 按「複製給○○助手」→ ② 開啟 Gemini（學校帳號）並貼上送出，依它的提問回答 → ③ 把它最後的回答按「貼上○○助手建議」貼回網站。</p>
+      <p><b>3.0：AI 自己查資料起稿</b>　有「🤖 3.0：AI 自己查資料起稿」按鈕時，按下後 AI 會自己讀課程計畫表、課程大綱、標註與職業資料，最後存成草稿，等學系確認。需要先登入。沒有出現這個按鈕時，請用 2.0。</p>
+      <p class="hint" style="color:var(--ink-2);font-size:13px;margin:0;">每位助手旁都有「ⓘ AI 助手說明」，可以看它讀什麼、寫什麼、由誰確認。</p>
     </div>
+  </section>
 
-    <p style="margin-top:14px;">校區／學院／全校儀表板中間都有一張明細表（依學院或系所列出），除了完成率，還有一欄「<b>指標填答完整度</b>」，可以看出是哪個系所、哪個學院填答進度比較落後，需要多留意或提醒。</p>
-    <p>每個層級右側都有「匯出 CSV」按鈕，可隨時下載目前範圍的資料備份。</p>
+  <section id="rubric">
+    <h2>八、11 項指標與 0–5 級判定標準</h2>
+    <p>指標依教育部「未來人才AI能力圖像」（115.05.22）；0–5 級關聯程度量尺為本校自訂。每項指標用同一套量尺：</p>
+    <div class="card">
+      <div class="table-wrap"><table class="rubric-table">
+        <tr><th>等級</th><th>判定標準</th></tr>
+        <tr><td><span class="lv-badge">0</span></td><td>教學內容、活動與評量完全未涉及此項能力，學生無需理解或操作 AI 相關概念。</td></tr>
+        <tr><td><span class="lv-badge">1</span></td><td>僅在課堂中偶爾提及或簡短介紹，未安排任何練習、作業或評量與此能力對應。</td></tr>
+        <tr><td><span class="lv-badge">2</span></td><td>課程中有小部分單元或作業觸及此能力，屬輔助性質、非教學重點，多為學生自由選用。</td></tr>
+        <tr><td><span class="lv-badge">3</span></td><td>課程明確安排至少一項教學活動、作業或評量對應此能力，屬課程設計的一部分，但非主要學習目標。</td></tr>
+        <tr><td><span class="lv-badge">4</span></td><td>此能力是課程重要學習目標之一，有專門設計的教學單元、實作練習與對應評量方式，佔課程相當比重。</td></tr>
+        <tr><td><span class="lv-badge">5</span></td><td>此能力是本課程的核心目標，貫穿整體教學設計、主要活動與評量方式，為課程不可或缺的核心內容。</td></tr>
+      </table></div>
+      <p class="hint" style="font-size:13px;color:var(--ink-2);">任一指標 3 級以上，請說明對應的教學活動、學生產出或評量方式。</p>
+      <div class="dim-legend">
+        <div class="dim-item" style="background:var(--dim-a-bg);"><div><b style="color:var(--dim-a)">A．運用 AI 學習的能力</b>A-1、A-2</div></div>
+        <div class="dim-item" style="background:var(--dim-b-bg);"><div><b style="color:var(--dim-b)">B．負責任使用 AI 的能力</b>B-1、B-2、B-3</div></div>
+        <div class="dim-item" style="background:var(--dim-c-bg);"><div><b style="color:var(--dim-c)">C．運用 AI 解決問題的能力</b>C-1、C-2、C-3</div></div>
+        <div class="dim-item" style="background:var(--dim-d-bg);"><div><b style="color:var(--dim-d)">D．AI 無法取代的能力</b>D-1、D-2、D-3</div></div>
+      </div>
+      <p class="hint" style="font-size:13px;color:var(--ink-2);">各指標的完整文字與大專校院核心能力說明，在網站標註面板中可以直接看到。</p>
+    </div>
   </section>
 
   <section id="faq">
-    <h2>六、常見問題</h2>
-    <details class="faq">
-      <summary>系所選單裡找不到我開的課怎麼辦？</summary>
-      <div class="a">課程清單是由校務課程主檔（115 學年度第1學期）匯入，若您開的課沒有出現，可能是主檔尚未更新或開課單位登記有誤，請聯絡下方「需要協助」窗口確認，暫時不需自行新增。</div>
-    </details>
-    <details class="faq">
-      <summary>換一台電腦或清除瀏覽器資料後，草稿會不見嗎？</summary>
-      <div class="a">會。「儲存草稿」只存在當下瀏覽器裡。已經按過「標記完成」送出的課程不受影響，資料已經在雲端試算表中。建議填寫到一個段落就直接標記完成，不要長時間只存草稿。</div>
-    </details>
-    <details class="faq">
-      <summary>標記完成後發現填錯了，可以修改嗎？</summary>
-      <div class="a">可以。回到同一門課重新調整指標等級或教學與評量方式內容，再按一次「標記完成」送出即可，系統會以最新一次的內容為準。</div>
-    </details>
-    <details class="faq">
-      <summary>一堂課要花多久填寫？</summary>
-      <div class="a">若課程完全不涉及 AI，約 10 秒（選擇「不涉及 AI」直接標記完成）。若涉及 AI，逐項勾選 11 個指標並視情況補充教學與評量方式說明，約 3–5 分鐘。</div>
-    </details>
-    <details class="faq">
-      <summary>系所有 80 幾門課，一定要教師自己一門一門填嗎？</summary>
-      <div class="a">不一定。系所也可以指定專人（如系辦助理、系執行秘書）統一協助填寫，尤其在教師不易聯繫的期間，可由系所彙整後代為輸入，不需每門課都由授課教師本人操作。</div>
-    </details>
-    <details class="faq">
-      <summary>「學年度」選單裡除了 115 學年度，還看到 114 學年度，我要選哪一個？</summary>
-      <div class="a">本次盤點請維持系統預設的「115學年度」，不用另外調整。114學年度是上學期已經完成的盤點資料，保留供查詢比對，不小心選到也不會影響115學年度正在填寫的資料，兩邊完全分開計算。</div>
-    </details>
+    <h2>九、常見問題</h2>
+    <details class="faq"><summary>學系名稱旁出現「🔒 僅能查看」，按什麼都跳出提醒？</summary>
+      <div class="a">您的帳號沒有這個學系的編輯權限。請確認左側選的是自己的學系；如果是自己的學系卻不能編輯，請聯絡教務處註冊課務一組加入權限名單。</div></details>
+    <details class="faq"><summary>按登入沒有跳出視窗？</summary>
+      <div class="a">瀏覽器擋住了彈出視窗。請允許本網站開啟彈出視窗後，再按一次登入。登入請用 G2 帳號（@g2.usc.edu.tw）。</div></details>
+    <details class="faq"><summary>本來可以編輯，突然跳出「請先登入」？</summary>
+      <div class="a">登入約 8 小時後會失效，重新登入即可。未登入時的修改不會存到雲端。</div></details>
+    <details class="faq"><summary>科目上的「待確認」「不一致」是什麼意思？</summary>
+      <div class="a">「待確認」是系統從過去的開課盤點自動沿用的結果，要學系確認後才算完成；「不一致」表示這門科目過去幾次盤點的結果不同，系統取最近一次，請特別檢查。</div></details>
+    <details class="faq"><summary>AI 助手給的等級可以直接用嗎？</summary>
+      <div class="a">AI 的結果都是草稿。請對照課程大綱逐項確認，有需要就修改，再按「確認標註」或「確認採用」。</div></details>
+    <details class="faq"><summary>116 課程架構已經確認存檔，還能修改嗎？</summary>
+      <div class="a">可以。按「解除確認（繼續編輯）」，修改後再確認存檔一次。</div></details>
+    <details class="faq"><summary>授課教師需要登入嗎？資料會存在網站上嗎？</summary>
+      <div class="a">「授課教師：教學計畫表」免登入、不存檔。請在頁面上完成後下載課程大綱檔，再上傳學校系統；重新整理頁面會清空。</div></details>
+    <details class="faq"><summary>一定要老師本人操作學系的部分嗎？</summary>
+      <div class="a">不用。課程架構調整、課程盤點、課程地圖由學系主任或執行秘書操作；教學計畫表才由授課教師操作。</div></details>
   </section>
 
   <section id="contact">
-    <h2>七、需要協助</h2>
+    <h2>十、需要協助</h2>
     <div class="contact-card">
-      <div class="field"><b>聯絡窗口</b><span>許珮緁</span></div>
+      <div class="field"><b>聯絡窗口</b><span>教務處註冊課務一組　許珮緁</span></div>
       <div class="field"><b>分機</b><span>2110</span></div>
       <div class="field"><b>Email</b><span>winnie@g2.usc.edu.tw</span></div>
     </div>
-    <a class="btn-link" href="https://winnie-sketch.github.io/ai-course-audit/" target="_blank" rel="noopener">前往課程盤點系統 →</a>
+    <a class="btn-link" href="https://winnie-sketch.github.io/ai-course-audit/" target="_blank" rel="noopener">前往課程灶咖 →</a>
   </section>
 
-  <footer>依教育部「未來人才 AI 能力圖像－高教學生培育目標」四面向・11 項指標・0–5 級量尺｜實踐大學</footer>
+  <footer>依教育部「未來人才 AI 能力圖像」四面向・11 項指標・0–5 級量尺｜實踐大學教務處</footer>
 </div>
+</body>
+</html>
