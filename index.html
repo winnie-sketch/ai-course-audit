@@ -709,6 +709,32 @@
   .pg-summary .sval{font-size:20px;}
   tr.pg-row td:first-child{width:34px;}
   .pg-flag{font-size:10.5px;color:var(--critical);font-weight:700;margin-left:6px;white-space:nowrap;}
+  .cm-campus{text-align:right;font-weight:700;font-size:13px;}
+  .cm-title{text-align:center;font-size:17px;font-weight:800;margin:2px 0 8px;}
+  .cm-hist{text-align:right;font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:8px;}
+  .cm-tbl{border-collapse:collapse;width:100%;font-size:13px;}
+  .cm-tbl th,.cm-tbl td{border:1px solid rgba(128,128,128,.45);padding:5px 7px;vertical-align:middle;}
+  .cm-tbl th{font-weight:700;}
+  .cm-cat,.cm-grp{width:1.8em;text-align:center;font-weight:700;writing-mode:vertical-rl;letter-spacing:3px;}
+  .cm-pick{font-size:10.5px;font-weight:400;color:var(--muted);letter-spacing:0;margin-top:4px;}
+  .cm-tbl td{white-space:normal;word-break:break-word;}
+  .cm-tbl td.cm-c{text-align:center;white-space:nowrap;}
+  .cm-tbl td.cm-n{min-width:190px;}
+  .cm-ncell{display:flex;flex-wrap:wrap;align-items:center;gap:4px;}
+  .cm-ncell input.cm-in{flex:1 1 150px;min-width:120px;}
+  .cm-tbl td.cm-c input.cm-in{width:52px;text-align:center;}
+  .cm-tbl td.cm-c[rowspan] input.cm-in{width:96px;}
+  .cm-bar .btn{width:auto;flex:0 0 auto;}
+  .cm-rem{font-size:12px;line-height:1.55;min-width:240px;}
+  .cm-code{font-size:10.5px;color:var(--muted);}
+  .cm-tag{font-style:normal;font-size:10.5px;padding:0 5px;border-radius:6px;margin-left:4px;}
+  .cm-tag.n{background:rgba(12,163,12,.15);color:#1d7a1d;} .cm-tag.d{background:rgba(220,40,40,.14);color:#b32020;} .cm-tag.c{background:rgba(250,178,25,.22);color:#8a5a00;}
+  .cm-del .cm-nm{text-decoration:line-through;color:var(--muted);}
+  .cm-in{font:inherit;font-size:12.5px;padding:3px 5px;border:1px solid rgba(128,128,128,.5);border-radius:5px;box-sizing:border-box;background:transparent;color:inherit;}
+  textarea.cm-in{width:100%;}
+  .cm-notes{margin-top:12px;font-size:13px;} .cm-notes ol{margin:4px 0 0 1.4em;padding:0;}
+  .cm-rev{text-align:right;font-size:11.5px;margin-top:8px;font-weight:700;}
+  .cm-act{font-size:11px;margin-left:4px;padding:1px 6px;}
 </style>
 
 <div class="app">
@@ -967,8 +993,8 @@
             </div>
 
             <div class="card tab-draft" id="draftCard">
-              <div class="card-head"><h3>課程計畫表</h3></div>
-              <div class="hint">116 學年度以 115 為底稿；按「✏️ 編輯」才能拖拉調整，系統自動檢核學分、列出異動。完成按「確認存檔」→「匯出課程計畫表」。</div>
+              <div class="card-head"><h3 id="draftCardTitle">課程計畫表</h3></div>
+              <div class="hint" id="draftCardHint">116 學年度以 115 為底稿；按「✏️ 編輯」才能拖拉調整，系統自動檢核學分、列出異動。完成按「確認存檔」→「匯出課程計畫表」。</div>
               <div id="draftBody"></div>
             </div>
 
@@ -1699,6 +1725,7 @@
     var depts = new Set();
     COURSES.forEach(function(c){ if(c.academicYear === year && c.college === college && c.campus === campus) depts.add(c.dept); });
     Array.from(depts).sort().forEach(function(dept){ deptSel.appendChild(new Option(dept, dept)); });
+    if(college === '共同課程委員會' && COMMON_DEPT[campus]) deptSel.insertBefore(new Option(COMMON_DEPT[campus], COMMON_DEPT[campus]), deptSel.options[1] || null);   // 共同課程（學分說明、標註）
   }
 
   function initDeptSelect(){
@@ -2769,6 +2796,196 @@
   var PLAN_DATA = null, planLoadState = 'idle', planSel = {year:null, track:null};
   var PLAN_CAT_ORDER = ['校必','院必','系必','系選'];
   var PLAN_CAT_LABEL = {'校必':'校訂必修','院必':'院訂必修','系必':'系訂必修','系選':'系訂選修'};
+  /* ---------- 共同課程（共同課程委員會）：115 學分說明為底稿，116 由共課調整；固定科目依學科代碼標註；計入各系「全校共同」 ---------- */
+  var COMMON_BASE = {"臺北校區": {"campus": "臺北校區", "title": "115 學年度日間學制 共同課程學分說明", "history": [], "revised": "115 年 9 月 15 日 115 學年度第 1 學期第 1 次教務會議修訂", "blocks": [{"cat": "特色課程", "rows": [{"name": "生活藝術", "code": "9721J1", "term": "學期", "credits": "1", "hours": "2", "lit": "人文素養", "grade": 3, "sem": "上", "id": "t0_0"}], "remark": "特色課程-大三俢習。（國際企業英語學士學位學程、智慧服務管理英語學士學位學程及建築職人學士學位學程另訂）", "id": "tb0"}, {"cat": "特色課程", "rows": [{"name": "家庭科學", "code": "9721K1", "term": "學期", "credits": "1", "hours": "2", "lit": "科學素養", "grade": 2, "sem": "上", "id": "t1_0"}], "remark": "特色課程-大二修習。", "id": "tb1"}, {"cat": "基礎課程", "group": "全校性英語文素養導向課程", "pick": "6 選 4", "lit": "人文素養", "rows": [{"name": "英文閱讀討論與基礎寫作", "code": "963021", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "t2_0"}, {"name": "自我表達與校園英語溝通", "code": "963031", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "t2_1"}, {"name": "職場英語", "code": "963041", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "t2_2"}, {"name": "實用英文寫作", "code": "963051", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "t2_3"}, {"name": "商務英語溝通", "code": "963061", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "t2_4"}, {"name": "英語簡報與口語表達", "code": "963071", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "t2_5"}], "remark": "1. 全校性英語文素養導向課程為「英文閱讀討論與基礎寫作」、「自我表達與校園英語溝通」、「職場英語」、「實用英文寫作」、「商務英語溝通」與「英語簡報與口語表達」。\n2. 於大一及大二修習。\n3. 畢業前須修畢 4 門，合計 8 學分，不可重複修習相同課程。", "id": "tb2"}, {"cat": "基礎課程", "group": "主題式國文課程", "pick": "4 選 2", "lit": "人文素養", "rows": [{"name": "國文(1)(2)-心性與修養", "code": "972011", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "t3_0"}, {"name": "國文(1)(2)-觀點與表達", "code": "972021", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "t3_1"}, {"name": "國文(1)(2)-行旅與生活", "code": "972031", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "t3_2"}, {"name": "國文(1)(2)-文本與賞析", "code": "972041", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "t3_3"}], "remark": "1. 心性與修養：情感書寫、生命智慧、內在修養。\n觀點與表達：社會參與、職場書寫、思辨與敘事。\n行旅與生活：旅行、地景、日常文化、休閒書寫。\n文本與賞析：小說、散文、韻文、戲曲等經典鑑賞。\n2. 於大一修習。\n3. 畢業前須修畢 2 門，合計 4 學分。", "id": "tb3"}, {"cat": "基礎課程", "rows": [{"name": "體育(1)、(2)", "code": "CM-TP-PE", "term": "學期", "credits": "2+2", "hours": "4", "lit": "科學素養", "grade": 1, "sem": "上", "codeNote": "依興趣分組，代碼眾多，以此代表", "id": "t4_0"}], "remark": "1. 體育(1)、(2)大一修習，各 2 學分。\n2. 依興趣分組選課，可重複修習相同組別。", "id": "tb4"}, {"cat": "賦能課程", "lit": "AI 素養", "rows": [{"name": "人工智慧倫理", "code": "CM-TP-AIE", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "isNew": true, "codeNote": "新設，代碼待編", "id": "t5_0"}, {"name": "程式思維與 AI 應用", "code": "003451", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "cond": "prog", "id": "t5_1"}], "remark": "1. 通識興趣自選「公民社會領域」開設「人工智慧倫理」課程，列為通識興趣自選 10 學分中之 2 學分。\n2. 未修畢學系開設之程式思維與AI應用相關之必修課程者，畢業前須修畢通識興趣自選「智慧數位領域」之程式思維與 AI 應用課程，列為通識興趣自選 10 學分中之 2 學分。", "id": "tb5"}, {"cat": "通識興趣自選", "pick": "8 領域修 5 門", "domain": true, "rows": [{"name": "人文思維領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "人文素養", "grade": 1, "sem": "上", "id": "t6_0"}, {"name": "美學涵養領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "人文素養", "grade": 1, "sem": "上", "id": "t6_1"}, {"name": "公民社會領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "公民素養", "grade": 1, "sem": "上", "id": "t6_2"}, {"name": "全球視野領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "公民素養/科學素養", "grade": 1, "sem": "上", "id": "t6_3"}, {"name": "自然科學領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "科學素養", "grade": 1, "sem": "上", "id": "t6_4"}, {"name": "智慧數位領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "AI 素養", "grade": 1, "sem": "上", "id": "t6_5"}, {"name": "運動與健康促進領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "科學素養", "grade": 1, "sem": "上", "id": "t6_6"}, {"name": "外語學用與文化領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "人文素養", "grade": 1, "sem": "上", "id": "t6_7"}], "remark": "1. 領域課程自大一上學期開始修習，畢業前須修畢 5 門，跨 4 個(含)以上領域課程，合計 10 學分。\n2. 以運動績優生身分入學者，須至少於運動及健康促進領域修畢「運動專項訓練(1)~(4)」課程 8 學分，不受領域限制。", "id": "tb6"}], "notes": ["共同課程含特色課程 2 學分、基礎課程 16 學分、興趣自選課程 10 學分及賦能課程(通識興趣自選「公民社會領域」開設「人工智慧倫理」課程 2 學分；未修畢學系程式思維與 AI 應用相關必修課程者，須於興趣自選課程「智慧數位領域」修畢程式思維與 AI 應用課程 2 學分，均計入興趣自選課程 10 學分中），畢業前至少須修畢 28 學分。國際企業英語學士學位學程及智慧服務管理英語學士學位學程另訂。", "全校性英語文素養導向課程，學生從「英文閱讀討論與基礎寫作」、「自我表達與校園英語溝通」、「職場英語」、「實用英文寫作」、「商務英語溝通」與「英語簡報與口語表達」，每學期於六門課程中擇一修習，不可重複。(應用外語學系、國際企業英語學士學位學程及智慧服務管理英語學士學位學程依學系、學程規定)。", "體育基礎課程為體育(1)(2)大一修習，各 2 學分，依興趣分組選課，可重複修習相同組別。", "興趣自選分人文思維、美學涵養、公民社會、全球視野、自然科學、智慧數位、運動與健康促進、外語學用與文化八大領域課程，自大一上學期開始修習，畢業前須修畢 5 門，跨 4 個(含)以上領域課程，合計 10 學分。通識興趣自選「公民社會領域」開設「人工智慧倫理」課程 2 學分；未修畢學系程式思維與 AI 應用相關必修課程者，須於興趣自選課程「智慧數位領域」修畢程式思維與 AI 應用課程 2 學分，均計入興趣自選課程 10 學分中。", "全校性英語文素養導向課程不可重複修習相同課程，超過 8 學分可列入畢業學分，但不列計共同課程 28 學分。", "興趣自選課程超過 10 學分可列入畢業學分，但不列計共同課程 28 學分。", "教育部 30+大學試辦計畫學生須修習共同課程至少 28 學分，不限課程類別與領域。"]}, "高雄校區": {"campus": "高雄校區", "title": "115 學年度日間學制共同課程學分說明", "revised": "", "history": ["114 年 11 月 21 日 114 學年度第 1 學期第 1 次共同課程委員會所屬課程委員會會議通過", "114 年 12 月 23 日 114 學年度第 1 學期第 3 次教務會議通過", "115 年 02 月 04 日 114 學年度第 2 學期第 1 次共同課程委員會所屬課程委員會會議修正通過", "115 年 02 月 25 日 114 學年度第 2 學期第 2 次教務會議修正通過", "115 年 04 月 27 日 114 學年度第 2 學期第 2 次共同課程委員會所屬課程委員會會議修正通過", "115 年 06 月 09 日 114 學年度第 2 學期第 4 次教務會議修正通過", "115 年 06 月 22 日 114 學年度第 2 學期第 3 次共同課程委員會所屬課程委員會會議修正通過", "115 年 07 月 14 日 114 學年度第 2 學期第 5 次教務會議修正通過"], "blocks": [{"cat": "特色課程", "rows": [{"name": "生活藝術", "code": "001191", "term": "學期", "credits": "1", "hours": "2", "lit": "人文素養", "grade": 3, "sem": "上", "id": "k0_0"}], "remark": "特色課程，大三俢習。", "id": "kb0"}, {"cat": "特色課程", "rows": [{"name": "家庭科學", "code": "001201", "term": "學期", "credits": "1", "hours": "2", "lit": "科學素養", "grade": 2, "sem": "上", "id": "k1_0"}], "remark": "特色課程，大二修習。", "id": "kb1"}, {"cat": "基礎課程", "group": "全校性英語文素養導向課程", "pick": "6 選 4", "lit": "人文素養", "rows": [{"name": "英文閱讀討論與基礎寫作", "code": "96A011", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "k2_0"}, {"name": "自我表達與校園英語溝通", "code": "96A021", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "k2_1"}, {"name": "職場英語", "code": "96A031", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "k2_2"}, {"name": "實用英文寫作", "code": "96A041", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "k2_3"}, {"name": "商務英語溝通", "code": "96A051", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "k2_4"}, {"name": "英語簡報與口語表達", "code": "CM-KH-ENP", "term": "學期", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "codeNote": "代碼待查", "id": "k2_5"}], "remark": "1. 全校性英語文素養導向課程分為「英文閱讀討論與基礎寫作」、「自我表達與校園英語溝通」、「職場英語」、「實用英文寫作」、「商務英語溝通」與「英語簡報與口語表達」。\n2. 於大一及大二修習。\n3. 畢業前須修畢 4 門，合計 8 學分，不可重複修習相同課程。", "id": "kb2"}, {"cat": "基礎課程", "lit": "人文素養", "rows": [{"name": "國文(1)", "code": "971011", "term": "", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "上", "id": "k3_0"}, {"name": "國文(2)", "code": "971021", "term": "", "credits": "2", "hours": "2", "lit": "", "grade": 1, "sem": "下", "id": "k3_1"}], "remark": "大一修習。", "id": "kb3"}, {"cat": "基礎課程", "rows": [{"name": "大學體育(1)、(2)", "code": "CM-KH-PE", "term": "學期", "credits": "2+2", "hours": "4", "lit": "科學素養", "grade": 1, "sem": "上", "codeNote": "依興趣分組，代碼眾多，以此代表", "id": "k4_0"}], "remark": "1. 體育(1)、(2)大一修習，各 2 學分。\n2. 依興趣分組選課，不可重複修習相同專長之課程。", "id": "kb4"}, {"cat": "興趣自選", "pick": "8 領域修 5 門", "domain": true, "rows": [{"name": "人文思維領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "人文素養", "grade": 1, "sem": "上", "id": "k5_0"}, {"name": "美學涵養領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "人文素養", "grade": 1, "sem": "上", "id": "k5_1"}, {"name": "公民社會領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "公民素養", "grade": 1, "sem": "上", "id": "k5_2"}, {"name": "全球視野領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "公民素養/科學素養", "grade": 1, "sem": "上", "id": "k5_3"}, {"name": "自然科學領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "科學素養", "grade": 1, "sem": "上", "id": "k5_4"}, {"name": "智慧數位領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "科學素養", "grade": 1, "sem": "上", "id": "k5_5"}, {"name": "運動與健康促進領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "科學素養", "grade": 1, "sem": "上", "id": "k5_6"}, {"name": "外語學用與文化領域", "code": "", "term": "學期", "credits": "2", "hours": "2", "lit": "人文素養", "grade": 1, "sem": "上", "id": "k5_7"}], "remark": "1. 興趣自選分人文思維、美學涵養、公民社會、全球視野、自然科學、智慧數位、運動與健康促進、外語學用與文化八大領域課程，自大一上學期開始修習，畢業前須修畢 5 門，跨 4 個領域課程，合計 10 學分。\n2. 未修畢學系開設之程式設計相關必修課程者，畢業前須修畢智慧數位領域課程 1 門。", "id": "kb5"}], "notes": ["共同課程含特色課程 2 學分、基礎課程 16 學分及興趣自選課程 10 學分，畢業前至少須修畢 28 學分。", "依「實踐大學學生基本能力檢測實施要點」規定，本校學生畢業前需通過「英外語文畢業能力指標」方具畢業資格。", "全校性英語文素養導向課程不可重複修習相同課程，超過 8 學分可列入畢業學分，但不列計共同課程 28 學分。", "興趣自選課程超過 10 學分可列入畢業學分，但不列計共同課程 28 學分。", "教育部 30+大學試辦計畫學生須修習共同課程至少 28 學分，不限課程類別與領域。"]}};
+  var COMMON_DEPT = {'臺北校區':'共同課程（臺北）', '高雄校區':'共同課程（高雄）'};
+  var COMMON_TAG_CATS = {'特色課程':1, '基礎課程':1, '賦能課程':1};
+  var commonEditing = false, _cmCampus = {};
+  function isCommonDept(d){ return d === COMMON_DEPT['臺北校區'] || d === COMMON_DEPT['高雄校區']; }
+  function commonCampusOf(d){ return d === COMMON_DEPT['高雄校區'] ? '高雄校區' : '臺北校區'; }
+  function commonClone(o){ return JSON.parse(JSON.stringify(o)); }
+  function commonData(campus, year){   // 115＝學分說明原文；116＝共課調整中的草稿（尚未建立時沿用 115）
+    if(String(year) === DRAFT_YEAR){ var d = DRAFTS[DRAFT_YEAR + '||' + COMMON_DEPT[campus]]; if(d && d.data && d.data.common) return d.data.common; }
+    return COMMON_BASE[campus];
+  }
+  // 轉成課程計畫表列，讓「課程盤點」可以依學科代碼標註（興趣自選只列領域，不標註）
+  function commonPlanRows(campus, year, data){
+    data = data || commonData(campus, year);
+    var out = [];
+    data.blocks.forEach(function(b){ b.rows.forEach(function(r){ if(r.del) return;
+      out.push({'入學學年度':String(year), '學院':'共同課程委員會', '系所':COMMON_DEPT[campus], '類別':b.cat, '年級':String(r.grade || 1), '學期':r.sem || '上',
+        '科目名稱':r.name, '學科簡碼':'', '學分':String(parseInt(r.credits, 10) || 0), '半全':'半', '學科代碼':b.domain ? '' : (r.code || ''),
+        '上下對開':'', '共同外系':'', '新增':r.isNew ? 'Y' : '', '修改':'', _common:true});
+    }); });
+    return out;
+  }
+  function commonMarkOrig(c){
+    c.blocks.forEach(function(b){ b.origRemark = b.remark; b.origLit = b.lit; b.rows.forEach(function(r){ r.orig = {name:r.name, term:r.term, credits:r.credits, hours:r.hours, lit:r.lit || '', code:r.code}; }); });
+    c.origNotes = c.notes.slice();
+  }
+  var CM_FIELDS = [['name','科目名稱'], ['term','學期'], ['credits','學分'], ['hours','時數'], ['lit','基本素養'], ['code','學科代碼']];
+  function commonDiffs(c){
+    var out = [];
+    c.blocks.forEach(function(b){
+      var where = b.cat + (b.group ? '／' + b.group : '');
+      b.rows.forEach(function(r){
+        if(!r.orig){ if(!r.del) out.push({type:'新增', where:where, name:r.name, before:'', after:r.credits + ' 學分'}); return; }
+        if(r.del){ out.push({type:'刪除', where:where, name:r.orig.name, before:r.orig.credits + ' 學分', after:''}); return; }
+        var ch = CM_FIELDS.filter(function(f){ return String(r[f[0]] || '') !== String(r.orig[f[0]] || ''); });
+        if(ch.length) out.push({type:'修改', where:where, name:r.name, before:ch.map(function(f){ return f[1] + '：' + (r.orig[f[0]] || '（空白）'); }).join('；'), after:ch.map(function(f){ return f[1] + '：' + (r[f[0]] || '（空白）'); }).join('；')});
+      });
+      if(String(b.remark || '') !== String(b.origRemark || '')) out.push({type:'備註修改', where:where, name:'', before:b.origRemark || '', after:b.remark || ''});
+      if(b.origLit !== undefined && String(b.lit || '') !== String(b.origLit || '')) out.push({type:'修改', where:where, name:'（整組）', before:'基本素養：' + (b.origLit || ''), after:'基本素養：' + (b.lit || '')});
+    });
+    if(JSON.stringify(c.notes) !== JSON.stringify(c.origNotes || c.notes)) out.push({type:'附註修改', where:'附註', name:'', before:(c.origNotes || []).join('\n'), after:c.notes.join('\n')});
+    return out;
+  }
+  function cmTxt(s){ return escapeHtml(String(s == null ? '' : s)).replace(/\n/g, '<br>'); }
+  function cmInp(bi, ri, f, v, w){ return '<input class="cm-in" data-cmb="' + bi + '" data-cmr="' + ri + '" data-cmf="' + f + '" value="' + escapeHtml(String(v == null ? '' : v)) + '" style="width:' + (w || '100%') + ';">'; }
+  // 依原始「共同課程學分說明」表格排版：課程｜科目名稱｜學期｜學分｜時數｜基本素養｜備註
+  function commonTableHtml(c, ed){
+    var catCount = {}; c.blocks.forEach(function(b){ catCount[b.cat] = (catCount[b.cat] || 0) + b.rows.length; });
+    var seenCat = {}, h = '<div class="table-wrap" style="max-height:none;"><table class="cm-tbl"><thead><tr><th style="width:44px;">課程</th><th colspan="2">科目名稱</th><th style="width:48px;">學期</th><th style="width:48px;">學分</th><th style="width:48px;">時數</th><th style="width:92px;">基本素養</th><th>備　註</th></tr></thead><tbody>';
+    c.blocks.forEach(function(b, bi){
+      b.rows.forEach(function(r, ri){
+        var st = !r.orig ? (c.origNotes ? 'new' : '') : (r.del ? 'del' : (CM_FIELDS.some(function(f){ return String(r[f[0]] || '') !== String(r.orig[f[0]] || ''); }) ? 'chg' : ''));
+        h += '<tr class="' + (st ? 'cm-' + st : '') + '">';
+        if(!seenCat[b.cat]){ seenCat[b.cat] = 1; h += '<td class="cm-cat" rowspan="' + catCount[b.cat] + '">' + escapeHtml(b.cat) + '</td>'; }
+        var nm = ed && !r.del ? cmInp(bi, ri, 'name', r.name) : '<span class="cm-nm">' + escapeHtml(r.name) + '</span>';
+        var code = b.domain ? '' : (ed && !r.del ? '<div class="cm-code">學科代碼 ' + cmInp(bi, ri, 'code', /^CM-/.test(r.code) ? '' : r.code, '90px') + (r.codeNote ? ' <span>' + escapeHtml(r.codeNote) + '</span>' : '') + '</div>' :
+          '<div class="cm-code">' + (r.code && !/^CM-/.test(r.code) ? escapeHtml(r.code) : '') + (r.codeNote ? (r.code && !/^CM-/.test(r.code) ? '・' : '') + escapeHtml(r.codeNote) : '') + (r.cond === 'prog' ? '・限未修學系相關必修者' : '') + '</div>');
+        var tag = st === 'new' ? '<i class="cm-tag n">新增</i>' : st === 'del' ? '<i class="cm-tag d">刪除</i>' : st === 'chg' ? '<i class="cm-tag c">修改</i>' : '';
+        var tool = ed ? (r.del ? ' <button type="button" class="btn-inline cm-act" data-cmact="undel" data-cmb="' + bi + '" data-cmr="' + ri + '">復原</button>' : ' <button type="button" class="btn-inline cm-act" data-cmact="del" data-cmb="' + bi + '" data-cmr="' + ri + '">刪除</button>') : '';
+        var cell = '<div class="cm-ncell">' + nm + tag + tool + '</div>' + code;
+        if(b.group){ if(ri === 0) h += '<td class="cm-grp" rowspan="' + b.rows.length + '">' + escapeHtml(b.group) + (b.pick ? '<div class="cm-pick">' + escapeHtml(b.pick) + '</div>' : '') + '</td>'; h += '<td class="cm-n">' + cell + '</td>'; }
+        else h += '<td class="cm-n" colspan="2">' + cell + '</td>';
+        ['term', 'credits', 'hours'].forEach(function(f){ h += '<td class="cm-c">' + (ed && !r.del ? cmInp(bi, ri, f, r[f]) : escapeHtml(r[f] || '')) + '</td>'; });
+        if(b.lit !== undefined){ if(ri === 0) h += '<td class="cm-c" rowspan="' + b.rows.length + '">' + (ed ? cmInp(bi, -1, 'lit', b.lit) : escapeHtml(b.lit)) + '</td>'; }
+        else h += '<td class="cm-c">' + (ed && !r.del ? cmInp(bi, ri, 'lit', r.lit) : escapeHtml(r.lit || '')) + '</td>';
+        if(ri === 0) h += '<td class="cm-rem" rowspan="' + b.rows.length + '">' + (ed ? '<textarea class="cm-in" data-cmb="' + bi + '" data-cmr="-1" data-cmf="remark" rows="' + String(b.remark || '').split('\n').reduce(function(n, ln){ return n + Math.max(1, Math.ceil(ln.length / 26)); }, 1) + '">' + escapeHtml(b.remark || '') + '</textarea><button type="button" class="btn-inline cm-act" data-cmact="add" data-cmb="' + bi + '">＋ 新增科目</button>' : cmTxt(b.remark)) + '</td>';
+        h += '</tr>';
+      });
+    });
+    return h + '</tbody></table></div>';
+  }
+  function commonDocHtml(c, campus, ed){
+    var h = '<div class="cm-doc"><div class="cm-campus">（' + escapeHtml(campus) + '）</div>' +
+      '<div class="cm-title">' + (ed ? '<input class="cm-in" data-cmb="-1" data-cmr="-1" data-cmf="title" value="' + escapeHtml(c.title) + '" style="text-align:center;font-weight:700;">' : escapeHtml(c.title)) + '</div>';
+    if(c.history && c.history.length) h += '<div class="cm-hist">' + c.history.map(escapeHtml).join('<br>') + '</div>';
+    h += commonTableHtml(c, ed);
+    h += '<div class="cm-notes"><b>附　註：</b>' + (ed ? '<textarea class="cm-in" data-cmb="-1" data-cmr="-1" data-cmf="notes" rows="' + c.notes.reduce(function(n, ln){ return n + Math.max(1, Math.ceil(ln.length / 70)); }, 1) + '" placeholder="一行一條，不用自己編號">' + escapeHtml(c.notes.join('\n')) + '</textarea>' :
+      '<ol>' + c.notes.map(function(n){ return '<li>' + cmTxt(n) + '</li>'; }).join('') + '</ol>') + '</div>';
+    if(c.revised || ed) h += '<div class="cm-rev">' + (ed ? cmInp(-1, -1, 'revised', c.revised, '60%') : escapeHtml(c.revised)) + '</div>';
+    return h + '</div>';
+  }
+  function renderCommonCard(el){
+    var track = currentDept, campus = commonCampusOf(track), key = DRAFT_YEAR + '||' + track, d = DRAFTS[key];
+    var head = '<div class="dr-ytabs">' + [[DRAFT_YEAR, DRAFT_YEAR + ' 學年度（調整中）'], [DRAFT_BASE, DRAFT_BASE + ' 學年度（現行）']].map(function(y){
+      return '<button type="button" data-view="1" data-cmtab="' + y[0] + '" class="' + (draftYearTab === y[0] ? 'on' : '') + '">' + y[1] + '</button>'; }).join('') + '</div>';
+    var isBase = draftYearTab === DRAFT_BASE;
+    if(!isBase){
+      if(!d){ el.innerHTML = head + '<div class="hint">草稿讀取中…</div>'; loadDraft(track); return; }
+      if(d.error){ el.innerHTML = head + '<div class="hint">草稿讀取失敗，請按「重新整理雲端資料」。</div>'; return; }
+      if(d.none || !d.data || !d.data.common){
+        el.innerHTML = head + '<div class="empty-state" style="padding:18px;">共同課程（' + escapeHtml(campus) + '）尚未建立 ' + DRAFT_YEAR + ' 學年度學分說明草稿。<br>按下方按鈕會複製 ' + DRAFT_BASE + ' 學年度的共同課程學分說明，作為 ' + DRAFT_YEAR + ' 的底稿。' +
+          '<div style="margin-top:12px;"><button type="button" class="btn primary" id="cmCreate" style="width:auto;">從 ' + DRAFT_BASE + ' 學年度複製，建立 ' + DRAFT_YEAR + ' 草稿</button></div></div>';
+        return;
+      }
+    }
+    var c = isBase ? COMMON_BASE[campus] : d.data.common, locked = !isBase && d.status === '已送出', ed = !isBase && !locked && commonEditing;
+    var bar = '<div class="dr-bar cm-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;">' +
+      (isBase ? '<span class="dr-st">現行</span>' : '<span class="dr-st">' + (locked ? '已確認' : (ed ? '編輯中' : '草稿')) + '</span>') +
+      (!isBase && !locked ? (ed ? '<button type="button" class="btn" id="cmUndo">↶ 復原</button><button type="button" class="btn" id="cmDone">完成編輯</button>' : '<button type="button" class="btn primary" id="cmEdit" style="width:auto;">✏️ 編輯</button>') : '') +
+      (!isBase ? (locked ? '<button type="button" class="btn" id="cmUnlock">解除確認（繼續編輯）</button>' : '<button type="button" class="btn" id="cmConfirm">✓ 確認存檔</button>') : '') +
+      '<button type="button" class="btn" data-view="1" id="cmPrint">🖨 列印／另存 PDF</button>' +
+      (!isBase && d.updatedAt ? '<span class="hint" style="margin:0;">雲端版本：' + escapeHtml(d.updatedAt) + (d.editor ? '（' + escapeHtml(d.editor) + '）' : '') + '</span>' : '') + '<span id="drSync" class="hint" style="margin:0;"></span></div>';
+    var note = ed ? '<div class="hint" style="margin:0 0 8px;">直接修改表格內容；備註欄下方「＋ 新增科目」可加科目，科目旁「刪除」會標成刪除線（可復原）。學科代碼空白＝新設，代碼待編。修改會自動存到雲端。</div>' : '';
+    var h = head + bar + note + commonDocHtml(c, campus, ed);
+    if(!isBase) h += '<div id="cmDiff">' + commonDiffHtml(c) + '</div>';
+    el.innerHTML = h;
+  }
+  function commonDiffHtml(c){
+      var df = commonDiffs(c), h = '';
+      h += '<div class="card-head" style="margin-top:14px;"><h3 style="font-size:13.5px;">異動清單（與 ' + DRAFT_BASE + ' 學年度比較，系統自動產生）</h3><span class="req opt">' + df.length + ' 筆</span></div>' +
+        (df.length ? '<div class="table-wrap" style="max-height:none;"><table class="dr-diff"><thead><tr><th>異動</th><th>課程</th><th>科目</th><th>' + DRAFT_BASE + '</th><th>' + DRAFT_YEAR + '</th></tr></thead><tbody>' +
+          df.map(function(x){ return '<tr><td>' + x.type + '</td><td>' + escapeHtml(x.where) + '</td><td>' + escapeHtml(x.name) + '</td><td>' + cmTxt(x.before) + '</td><td>' + cmTxt(x.after) + '</td></tr>'; }).join('') + '</tbody></table></div>' :
+          '<div class="hint">與 ' + DRAFT_BASE + ' 學年度相同，尚無異動。</div>');
+      return h;
+  }
+  function commonDraft(){ var d = DRAFTS[DRAFT_YEAR + '||' + currentDept]; return d && d.data && d.data.common ? d : null; }
+  var cmSnapTimer = null;
+  function commonInput(t){
+    var d = commonDraft(); if(!d || !commonEditing) return;
+    if(!cmSnapTimer){ draftSnapshot(); } clearTimeout(cmSnapTimer); cmSnapTimer = setTimeout(function(){ cmSnapTimer = null; }, 1500);
+    var c = d.data.common, bi = Number(t.dataset.cmb), ri = Number(t.dataset.cmr), f = t.dataset.cmf, v = t.value;
+    if(bi < 0){ if(f === 'notes') c.notes = v.split('\n').map(function(x){ return x.replace(/^\s*\d+[.、．]\s*/, '').trim(); }).filter(Boolean); else c[f] = v; }
+    else if(ri < 0) c.blocks[bi][f] = v;
+    else c.blocks[bi].rows[ri][f] = (f === 'code' && !v.trim()) ? (c.blocks[bi].rows[ri].code && /^CM-/.test(c.blocks[bi].rows[ri].code) ? c.blocks[bi].rows[ri].code : 'CM-NEW-' + Date.now().toString(36).toUpperCase()) : v;
+    draftSave();
+    clearTimeout(commonInput._t); commonInput._t = setTimeout(function(){ var x = document.getElementById('cmDiff'), dd = commonDraft(); if(x && dd) x.innerHTML = commonDiffHtml(dd.data.common); }, 500);
+  }
+  function commonAct(btn){
+    var d = commonDraft(), el = document.getElementById('draftBody');
+    if(btn.id === 'cmCreate'){
+      if(!authToken()){ needLogin(); return; }
+      var c0 = commonClone(COMMON_BASE[commonCampusOf(currentDept)]); c0.title = c0.title.replace(/^115/, DRAFT_YEAR); commonMarkOrig(c0);
+      DRAFTS[DRAFT_YEAR + '||' + currentDept] = {status:'編輯中', data:{common:c0}}; draftUndo = []; commonEditing = true; draftSave(); renderCommonCard(el); return;
+    }
+    if(btn.dataset.cmtab){ draftYearTab = btn.dataset.cmtab; commonEditing = false; renderCommonCard(el); return; }
+    if(btn.id === 'cmPrint'){ commonPrint(); return; }
+    if(!d) return;
+    if(btn.id === 'cmEdit'){ if(!authToken()){ needLogin(); return; } commonEditing = true; renderCommonCard(el); return; }
+    if(btn.id === 'cmDone'){ commonEditing = false; renderCommonCard(el); return; }
+    if(btn.id === 'cmUndo'){ var s = draftUndo.pop(); if(s){ d.data = JSON.parse(s); draftSave(); renderCommonCard(el); } return; }
+    if(btn.id === 'cmConfirm'){ if(!window.confirm('確認後將鎖定，可列印送共同課程委員會；需要修改時按「解除確認」。')) return; d.status = '已送出'; commonEditing = false; draftSave(); renderCommonCard(el); return; }
+    if(btn.id === 'cmUnlock'){ d.status = '編輯中'; draftSave(); renderCommonCard(el); return; }
+    var act = btn.dataset.cmact, b = d.data.common.blocks[Number(btn.dataset.cmb)];
+    if(!act || !b || !commonEditing) return;
+    draftSnapshot();
+    if(act === 'add'){ var last = b.rows[b.rows.length - 1] || {}; b.rows.push({id:'n' + Date.now().toString(36), name:'（新科目）', code:b.domain ? '' : 'CM-NEW-' + Date.now().toString(36).toUpperCase(), term:last.term || '學期', credits:'2', hours:'2', lit:b.lit === undefined ? (last.lit || '') : undefined, grade:last.grade || 1, sem:last.sem || '上', isNew:true, codeNote:b.domain ? '' : '新設，代碼待編'}); }
+    else { var ri = Number(btn.dataset.cmr), r = b.rows[ri];
+      if(act === 'del'){ if(!r.orig) b.rows.splice(ri, 1); else r.del = true; }
+      if(act === 'undel') r.del = false; }
+    draftSave(); renderCommonCard(el);
+  }
+  document.addEventListener('click', function(e){ var t = e.target && e.target.closest && e.target.closest('#draftBody button'); if(t && isCommonDept(currentDept)) commonAct(t); });
+  document.addEventListener('input', function(e){ var t = e.target; if(t && t.classList && t.classList.contains('cm-in') && isCommonDept(currentDept)) commonInput(t); });
+  document.addEventListener('change', function(e){ var t = e.target; if(t && t.id === 'drNeedProg'){ draftChange(function(){ var d = draftOf(); if(d && d.data) d.data.needProgAI = t.checked; }); } });
+  function commonPrint(){
+    var campus = commonCampusOf(currentDept), d = commonDraft(), c = draftYearTab === DRAFT_BASE || !d ? COMMON_BASE[campus] : d.data.common;
+    var w = window.open('', '_blank'); if(!w){ toast('瀏覽器擋住了列印視窗，請允許彈出視窗後再試'); return; }
+    var css = 'body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;margin:24px;color:#000;}.cm-campus{text-align:right;font-weight:700;}.cm-title{text-align:center;font-size:20px;font-weight:700;margin:4px 0 10px;}.cm-hist{text-align:right;font-size:11px;line-height:1.6;margin-bottom:8px;}table{border-collapse:collapse;width:100%;font-size:13px;}th,td{border:1px solid #000;padding:4px 6px;vertical-align:middle;}th{background:#eee;}.cm-cat,.cm-grp{width:1.2em;text-align:center;font-weight:700;}.cm-c{text-align:center;}.cm-rem{font-size:12px;}.cm-code,.cm-tag,.cm-pick{display:none;}.cm-del .cm-nm{text-decoration:line-through;}.cm-notes{margin-top:12px;font-size:13px;}.cm-notes ol{margin:4px 0 0 1.2em;padding:0;}.cm-rev{text-align:right;font-size:11px;margin-top:10px;font-weight:700;}@page{size:A4;margin:12mm;}';
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(c.title) + '</title><style>' + css + '</style></head><body>' + commonDocHtml(c, campus, false) + '</body></html>');
+    w.document.close(); setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} }, 400);
+  }
+  // ---- 計入各系：學系學生都要修的共同課程（選修組取組內最低等級；程式思維與 AI 應用只在學系勾選時計入）----
+  function commonCampusOfTrack(tr){
+    if(isCommonDept(tr)) return commonCampusOf(tr);
+    if(_cmCampus[tr] !== undefined) return _cmCampus[tr];
+    var y = defaultYear(), c = COURSES.filter(function(x){ return x.academicYear === y && x.college !== '共同課程委員會' && x.dept && tr.indexOf(x.dept) === 0; })[0];
+    return (_cmCampus[tr] = c ? c.campus : '');
+  }
+  function commonNeedsProg(tr){ var d = DRAFTS[DRAFT_YEAR + '||' + tr]; return !!(d && d.data && d.data.needProgAI); }
+  function commonUnits(tr, year){
+    var campus = commonCampusOfTrack(tr); if(!campus || isCommonDept(tr)) return [];
+    var out = [];
+    commonData(campus, year).blocks.forEach(function(b){
+      if(!COMMON_TAG_CATS[b.cat]) return;
+      var rows = b.rows.filter(function(r){ return !r.del && r.code && (r.cond !== 'prog' || commonNeedsProg(tr)); });
+      if(!rows.length) return;
+      if(b.group) out.push({name:b.group, codes:rows.map(function(r){ return r.code; }), min:true, grade:rows[0].grade || 1});
+      else rows.forEach(function(r){ out.push({name:r.name, codes:[r.code], min:false, grade:r.grade || 1}); });
+    });
+    return out;
+  }
+  function commonUnitRatings(u, tagFn){
+    var o = {};
+    INDICATORS.forEach(function(i){
+      var vals = u.codes.map(function(cd){ var t = tagFn(cd); return !t || t.ai !== true ? 0 : (Number((t.ratings || {})[i.code]) || 0); });
+      o[i.code] = u.min ? Math.min.apply(null, vals) : Math.max.apply(null, vals);
+    });
+    return o;
+  }
   function loadPlanData(){
     if(!WEBAPP_URL || planLoadState === 'loading') return;
     planLoadState = 'loading';
@@ -2776,6 +2993,7 @@
       if(!d || !d.plans){ planLoadState = 'error'; renderPlanCard(); return; }
       var toObj = function(h, rows){ return rows.map(function(r){ var o = {}; h.forEach(function(k,i){ o[k] = r[i]; }); return o; }); };
       PLAN_DATA = {rows:toObj(d.planHeaders, d.plans), rules:toObj(d.ruleHeaders, d.rules)};
+      PLAN_DATA.rows = PLAN_DATA.rows.concat(commonPlanRows('臺北校區', DRAFT_BASE), commonPlanRows('高雄校區', DRAFT_BASE));   // 共同課程（115 學分說明）
       planLoadState = 'ok';
       renderHomeMap();
       applyDeptMode();
@@ -2809,6 +3027,7 @@
   function planYearOf(track){ var ys = planYears(track); return ys.indexOf(planSel.year) >= 0 ? planSel.year : ys[0]; }
   // 116 草稿（尚無正式計畫表時）轉成計畫表列格式，供科目標註等功能使用
   function draftRowsFor(track){
+    if(isCommonDept(track)){ var dc = DRAFTS[DRAFT_YEAR + '||' + track]; return dc && dc.data && dc.data.common ? commonPlanRows(commonCampusOf(track), DRAFT_YEAR, dc.data.common) : null; }
     var d = DRAFTS[DRAFT_YEAR + '||' + track];
     if(!d || !d.data || !d.data.courses) return null;
     return d.data.courses.filter(function(c){ return !c.del; }).map(function(c){
@@ -3035,7 +3254,7 @@
         if(cat !== '系選') inCell.forEach(function(r){ colCredits[col] = (colCredits[col] || 0) + (Number(r['學分']) || 0); });
         return '<td class="cell">' + inCell.map(function(r){
           var code = r['學科代碼'];
-          if(!code || cat === '校必') return '<span class="pl-sub tg-gen" title="校訂必修由通識中心統一標註，學系不需標註">' + escapeHtml(String(r['科目名稱']).replace(/^[A-Z0-9]{5}-/, '')) + '<small>' + r['學分'] + '</small></span>';
+          if(!code || cat === '校必') return '<span class="pl-sub tg-gen" title="' + (r._common ? '興趣自選依各領域開課科目另行標註' : '校訂必修由通識中心統一標註，學系不需標註') + '">' + escapeHtml(String(r['科目名稱']).replace(/^[A-Z0-9]{5}-/, '')) + '<small>' + r['學分'] + '</small></span>';
           var k = tagKind(code), t = TAGS[code];
           var marks = (r['上下對開'] === 'Y' ? '◎' : '') + (r['共同外系'] === 'Y' ? '＊' : '') + (r['新增'] === 'Y' ? '■' : '') + (r['修改'] === 'Y' ? '▲' : '');
           var flag = k === 'pend' ? '<span class="pl-flag pend">待確認</span>' : (k === 'conf' ? '<span class="pl-flag conf">不一致</span>' : (k === 'draft' ? '<span class="pl-flag draft">草稿</span>' : ''));
@@ -4209,6 +4428,7 @@
   var REQ_CATS = {'校必':1, '院必':1, '系必':1};
   var nutriSel = '';
   function nutriData(track){
+    if(isCommonDept(track)) return null;
     var d = DRAFTS[DRAFT_YEAR + '||' + track];
     if(!d || !d.data || !d.data.courses) return null;
     var cs = d.data.courses.filter(function(c){ return !c.del; }), seen = {}, list = [];
@@ -4221,6 +4441,10 @@
       if(!dd){ untagged.push(c); return; }
       var g = Math.min(4, Math.max(1, Number(c.grade) || 1));
       ['A','B','C','D'].forEach(function(dm){ if((dd[dm] || 0) >= 3) grid[dm][g][REQ_CATS[c.cat] ? 'req' : 'ele'].push(c.name); });
+    });
+    commonUnits(track, DRAFT_YEAR).forEach(function(u){   // 全校共同：學系學生都要修的共同課程
+      var rt = commonUnitRatings(u, function(cd){ return TAGS[cd]; }), g = Math.min(4, Math.max(1, Number(u.grade) || 1));
+      ['A','B','C','D'].forEach(function(dm){ var mx = INDICATORS.filter(function(i){ return i.dim === dm; }).reduce(function(m, i){ return Math.max(m, rt[i.code]); }, 0); if(mx >= 3) grid[dm][g].req.push(u.name + '（全校共同）'); });
     });
     var gaps = [];
     ['A','B','C','D'].forEach(function(dm){
@@ -4729,6 +4953,10 @@
     var el = document.getElementById('draftBody');
     if(!el) return;
     if(!currentDept || !isPlanMode()){ el.innerHTML = '<div class="hint">請先選擇有四年課程計畫表的系所。</div>'; return; }
+    var dTitle = document.getElementById('draftCardTitle'), dHint = document.getElementById('draftCardHint');
+    if(dTitle && !dHint.dataset.orig){ dHint.dataset.orig = dHint.innerHTML; }
+    if(dTitle){ dTitle.textContent = isCommonDept(currentDept) ? '共同課程學分說明' : '課程計畫表'; dHint.innerHTML = isCommonDept(currentDept) ? DRAFT_YEAR + ' 學年度以 ' + DRAFT_BASE + ' 學年度學分說明為底稿；按「✏️ 編輯」直接修改表格，系統自動列出異動。完成按「確認存檔」→「列印／另存 PDF」送共同課程委員會。' : dHint.dataset.orig; }
+    if(isCommonDept(currentDept)){ renderCommonCard(el); return; }
     var tracks = planTracks(), track = draftTrack(), key = draftKey(track), d = DRAFTS[key];
     var head = (tracks.length > 1 ? '<div style="margin-bottom:10px;">系組：<select id="drTrack" data-view="1">' + tracks.map(function(t){ return '<option' + (t === track ? ' selected' : '') + '>' + escapeHtml(t) + '</option>'; }).join('') + '</select></div>' : '');
     head += '<div class="dr-ytabs">' + [[DRAFT_YEAR, DRAFT_YEAR + ' 學年度（調整中）'], [DRAFT_BASE, DRAFT_BASE + ' 學年度（現行）']].map(function(y){
@@ -4798,6 +5026,7 @@
         }).join('') + '</tr>';
       }).join('') + '</tbody></table></div>';
     html += '<div class="dr-legend"><span class="st-same">未變動</span><span class="st-chg">有異動</span><span class="st-new">新增</span><span class="st-del">刪除</span></div>';
+    if(!isBase && commonCampusOfTrack(track) === '臺北校區') html += '<label style="display:block;margin:10px 0 0;font-size:13px;"><input type="checkbox" id="drNeedProg"' + (data.needProgAI ? ' checked' : '') + (ro ? ' disabled' : '') + '> 本系學生須修通識「程式思維與 AI 應用」（本系未開設程式思維與 AI 應用相關必修）<span class="hint" style="margin:0 0 0 6px;display:inline;">勾選後，AI 能力缺口會把這門共同課程算進來</span></label>';
     html += '<div id="drPanel"></div>';
     // 異動清單
     if(!isBase) html += '<div class="card-head" style="margin-top:14px;"><h3 style="font-size:13.5px;">異動清單（與 ' + DRAFT_BASE + ' 學年度比較，系統自動產生）</h3><span class="req opt">' + diffs.length + ' 筆</span></div>' +
@@ -5328,6 +5557,8 @@
       INDICATORS.forEach(function(i){ if((Number((t.ratings || {})[i.code]) || 0) < 3) return; var c = cv[i.code];
         if(r['類別'] === '校必') c.gen.push(nm); else if(HM_REQ[r['類別']]) c.req++; else { c.ele++; c.eleList.push(nm); } });
     }); });
+    if(tracks.length) commonUnits(tracks[0], hmState.year).forEach(function(u){ var rt = commonUnitRatings(u, hmTags);   // 全校共同
+      INDICATORS.forEach(function(i){ if(rt[i.code] >= 3) cv[i.code].gen.push(u.name + '（全校共同）'); }); });
     INDICATORS.forEach(function(i){ var c = cv[i.code]; c.st = c.req || c.gen.length ? 'ok' : (c.ele ? 'ele' : 'none'); });
     return cv;
   }
@@ -5341,7 +5572,7 @@
       h += '<tr><th>' + escapeHtml(x.name) + '</th>' + INDICATORS.map(function(i){ var st = x.cv[i.code].st; if(st === 'ok') ok++; else lack[i.code]++; return hmCvCell(st); }).join('') + '<td class="cv-n">' + ok + '／11</td></tr>';
     });
     h += '<tr class="cv-sum"><th>未涵蓋的' + (firstHead === '學院' ? '學院' : '學系') + '數</th>' + INDICATORS.map(function(i){ return '<td' + (lack[i.code] > rows.length / 2 ? ' class="cv-hot"' : '') + '>' + lack[i.code] + '</td>'; }).join('') + '<td></td></tr>';
-    return h + '</tbody></table></div><p class="hm-note">必＝必修（含校必修）已有科目達 3 級；選＝只有選修達 3 級；缺＝沒有任何科目達 3 級。底色標出超過一半' + (firstHead === '學院' ? '學院' : '學系') + '未涵蓋的項目，適合由' + (firstHead === '學院' ? '學校' : '學院') + '統一以共同課程、微課程或能力認證補足。</p>';
+    return h + '</tbody></table></div><p class="hm-note">必＝必修（含校必修與全校共同課程）已有科目達 3 級；選＝只有選修達 3 級；缺＝沒有任何科目達 3 級。底色標出超過一半' + (firstHead === '學院' ? '學院' : '學系') + '未涵蓋的項目，適合由' + (firstHead === '學院' ? '學校' : '學院') + '統一以共同課程、微課程或能力認證補足。</p>';
   }
   function hmGapHtml(T, dept, college, tracks){
     var cv = hmCover(tracks), gaps = INDICATORS.filter(function(i){ return cv[i.code].st !== 'ok'; });
@@ -5505,7 +5736,7 @@
       var nAll = deps.length; deps = deps.filter(function(tr){ return hmStats(tr).tagged > 0; });
       var cvs = deps.map(function(tr){ return hmCover(tr); });
       var rank = INDICATORS.map(function(i){ return {i:i, n:cvs.filter(function(c){ return c[i.code].st !== 'ok'; }).length}; }).filter(function(x){ return x.n > 0; }).sort(function(a, b){ return b.n - a.n; }).slice(0, 5);
-      gapHtml = '<div class="db-card"><h3>能力缺口排行</h3><p class="hm-note">必修（含校必修）沒有任何科目達 3 級的學系數（只算已盤點的 ' + deps.length + '／' + nAll + ' 個學系）。</p>' + (deps.length ? (rank.length ? '' : '<div class="hint">已盤點的學系，必修都已涵蓋 11 項核心能力。</div>') : '<div class="hint">尚無已盤點的學系。</div>') + '<ol class="db-gap">' + (deps.length ? rank : []).map(function(x){
+      gapHtml = '<div class="db-card"><h3>能力缺口排行</h3><p class="hm-note">必修（含校必修與全校共同課程）沒有任何科目達 3 級的學系數（只算已盤點的 ' + deps.length + '／' + nAll + ' 個學系）。</p>' + (deps.length ? (rank.length ? '' : '<div class="hint">已盤點的學系，必修都已涵蓋 11 項核心能力。</div>') : '<div class="hint">尚無已盤點的學系。</div>') + '<ol class="db-gap">' + (deps.length ? rank : []).map(function(x){
         return '<li><span class="cv-pill cv-none">' + x.i.code + '</span>' + escapeHtml(x.i.label) + '<b>' + x.n + ' 系</b></li>'; }).join('') + '</ol></div>';
     }
     // 115 → 116
