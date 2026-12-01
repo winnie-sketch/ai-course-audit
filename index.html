@@ -3233,7 +3233,30 @@
   }
 
   /* ---------- 課程灶咖 2.0：代理人共用框架（目標→規劃→自評→提問→停止；工具留在系統端）與代理人卡 ---------- */
+  /* ---------- 技能庫：AI 助手的目標、流程、停止條件、護欄、補充規則、範例由試算表「技能庫」維護；空白或停用時用下方內建 ---------- */
+  var SKILLS = {};
+  (function(){
+    if(!WEBAPP_URL) return;
+    var ok = function(d){ if(d && d.ok && d.skills) SKILLS = d.skills; };
+    var url = WEBAPP_URL + (WEBAPP_URL.indexOf('?') < 0 ? '?' : '&') + 'type=skills';
+    if(window.fetch) fetch(url, {credentials:'omit'}).then(function(r){ return r.json(); }).then(ok).catch(function(){ jsonp('type=skills', ok, function(){}, 20000); });
+    else jsonp('type=skills', ok, function(){}, 20000);
+  })();
+  function skillText(t, vars){ return String(t).replace(/\{([^{}]+)\}/g, function(m, k){ return (vars && vars[k] != null) ? vars[k] : m; }); }
+  function skillExtras(key, vars){
+    var k = key && SKILLS[key], L = [];
+    if(!k) return L;
+    if(k.rules && k.rules.length){ L.push('', '【補充規則】'); k.rules.forEach(function(x){ L.push('- ' + skillText(x, vars)); }); }
+    if(k.examples) L.push('', '【範例（參考做法與品質，內容不要照抄）】', skillText(k.examples, vars));
+    return L;
+  }
   function agentFrame(a){
+    var sk = a.key && SKILLS[a.key];
+    if(sk){
+      a = Object.assign({}, a);
+      if(sk.goal) a.goal = skillText(sk.goal, a.vars);
+      ['steps', 'stop', 'guard'].forEach(function(f){ if(sk[f] && sk[f].length) a[f] = sk[f].map(function(x){ return skillText(x, a.vars); }); });
+    }
     var L = ['你是課程灶咖的「' + a.role + '」。你會在這段對話裡自己規劃、起稿、自評' + (a.ask ? '、向' + a.ask + '提問' : '') + '，直到完成目標或達到停止條件。', '',
       '【目標】', a.goal, '', '【工作流程】'];
     a.steps.forEach(function(x, i){ L.push((i + 1) + '. ' + x); });
@@ -3243,7 +3266,9 @@
     if(a.ask) L.push('- ' + a.ask + '說「完成」或「不用再改」；', '- 已經提問 3 輪。');
     L.push('', '【護欄（一定要遵守）】');
     a.guard.concat(['不猜測、不編造資料；找不到依據就說「資料未提及」。', '不使用「可能會」「應該會」「通常會」「視情況」等不確定字眼。', '使用繁體中文與臺灣常用用語。']).forEach(function(x){ L.push('- ' + x); });
-    L.push('', '【最終輸出】', a.output, '', '現在請從第 1 步開始。', '', '==========');
+    L.push('', '【最終輸出】', a.output);
+    L = L.concat(skillExtras(a.key, a.vars));
+    L.push('', '現在請從第 1 步開始。', '', '==========');
     return L;
   }
   // 從 AI 的最後回答取出 JSON：優先取最後一個 ```json 區塊，否則取第一個 { 到最後一個 }
@@ -3789,6 +3814,7 @@
     if(pl.length) L.push('', '【教師勾選做法的「怎麼教」參考】'), ['A','B','C','D'].forEach(function(dm){ COACH_PRACTICES[dm].forEach(function(txt, i){ var p = coach.prac[dm + i]; if(p && p.on && COACH_HOW[dm + i]) L.push('- ' + txt + '：' + COACH_HOW[dm + i]); }); });
     L.push('', '【教育部未來人才 AI 能力（大專校院）】');
     INDICATORS.forEach(function(i){ L.push('- ' + i.code + ' ' + i.label); });
+    L = L.concat(skillExtras('coach'));   // 技能庫：補充規則與範例
     L.push('', '==========', '【輔導團評分規準（自評用；輸出格式以上方「最終輸出」為準）】', TASTER_PROMPT.split('六、輸出格式')[0].trim());
     return L.join('\n');
   }
@@ -4213,7 +4239,7 @@
     return {grid:grid, gaps:gaps, untagged:untagged, courses:list};
   }
   function nutriPrompt(track, nd){
-    var L = agentFrame({role:'AI 能力缺口檢查助手', ask:'學系',
+    var L = agentFrame({key:'nutri', role:'AI 能力缺口檢查助手', ask:'學系',
       goal:'依下方 116 學年度新生四年課程計畫表的 AI 能力分布，為每個缺口寫一點觀察，並提出一個值得學系在課程委員會討論的問題。',
       steps:['讀分布表與系統找到的缺口。', '為每個缺口寫一句觀察（引用數字）。', '自我檢核：觀察有沒有點名科目或替學系做決定？有就改寫成問題。',
         '若需要背景才能判斷（例如院、校層級是否已有相關課程），先問學系。'],
@@ -4286,7 +4312,7 @@
     if(!document.getElementById('nuSyCopy')) return;
     var m = document.getElementById('nuSyMsg'), cc = nutriCur;
     var sylBrief = function(){
-      var L = agentFrame({role:'概要修訂助手', ask:'學系',
+      var L = agentFrame({key:'syl', role:'概要修訂助手', ask:'學系',
         goal:'起草修訂後的課程概要，讓學系已標註的 AI 能力被明確寫出、通過輔導團 AI 關鍵詞初篩，且不超出學系標註，供系院校課程委員會審議。',
         steps:['讀原概要、學系標註與具體能力表述，列出要放進概要的 AI 能力。', '以原概要為基礎增修起稿。',
           '自我檢核：(a) 概要裡要出現「AI」「生成式AI」或「人工智慧」；(b) 每一句 AI 內容都要對到學系標註；(c) 原有專業重點沒有被刪掉；(d) 長度最多比原概要多 100 字。',
@@ -4417,7 +4443,7 @@
   function chefPromptText(code, rec, off){
     var name = document.getElementById('dcName').textContent, meta = document.getElementById('dcMeta').textContent.replace(/ ・ [^・]*$/, '');
     var done = INDICATORS.filter(function(i){ return rec.ratings[i.code] !== undefined; });
-    var L = agentFrame({role:'課程標註助手', ask:'學系',
+    var L = agentFrame({key:'chef', role:'課程標註助手', ask:'學系',
       goal:'為本課程完成教育部「未來人才AI能力圖像」11 項指標的關聯等級、具體能力表述與教學評量方式。學系已規劃的等級予以尊重、不改；但要逐項對照大綱：大綱有寫的指出依據，大綱沒寫的提出本課可行的教法建議，交給授課教師與教學計畫表教練寫進教學計畫表。',
       steps:['讀課程大綱，逐句找出與 AI 有關的教學內容、活動、作業與評量（列出原文短句）。', '依下方規則為 11 項指標初判等級。',
         '自我檢核：每個 1 級以上的等級都要對到一句依據；對不到就降為 0，或列入「待確認」。', '若大綱看起來有 AI 活動但寫得不清楚，向學系提問（例如「這門課學生實際會用 AI 做什麼？」）。',
@@ -5644,7 +5670,7 @@
       return (Number(a.grade) * 2 + (a.term === '下' ? 1 : 0)) - (Number(b.grade) * 2 + (b.term === '下' ? 1 : 0)); });
     var jobs = (typeof industryJobs === 'function' ? industryJobs() : []).filter(function(j){ return j.title; });
     var have = (COMPS[dept] || []).map(function(it){ return it.name; }).filter(Boolean);
-    var L = agentFrame({role:'專業 AI 能力起草助手', ask:'學系',
+    var L = agentFrame({key:'menu', vars:{'學系':dept}, role:'專業 AI 能力起草助手', ask:'學系',
       goal:'為「' + dept + '」草擬 3～6 項「專業 AI 能力」：本系畢業生在專業領域中如何運用 AI 工作；整體要涵蓋 A、B、C、D 四個面向，三個發展層次循序漸進。',
       steps:['讀本系學生核心能力、課程與標註、產業對接職業。', '依下方規則起草 3～6 項能力。',
         '自我檢核：(a) A、B、C、D 四個面向都至少有一項能力對應；(b) 每項都對應一項本系核心能力；(c) 三個層次由淺到深、不重複；(d) 內容是本系專業，不是通用 AI 素養。',
