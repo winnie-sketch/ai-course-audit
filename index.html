@@ -4158,7 +4158,7 @@
     var gtxt = gradingText(coachGrade());
     var hName = keytermHits(info.name + '\n' + info.summary), hObj = keytermHits(coach.f.obj), hAppr = keytermHits(coach.f.appr), hGr = keytermHits(gtxt);
     var hAll = keytermHits(info.name + '\n' + coachMerged(info));
-    if(!hAll.length) add('bad', '初篩：課名、概要與三欄都沒有 AI 關鍵詞 → 輔導團初篩會直接判 0 分。');
+    if(!hAll.length) add('bad', '初篩：課名、概要與三欄都沒有 AI 關鍵詞 → 依輔導團評分提示詞「0 分原則」，A～D 全部 0 分。');
     else add('ok', '初篩：會命中（' + hAll.slice(0, 6).join('、') + (hAll.length > 6 ? '…' : '') + '）' + (hName.length ? '' : '。課名與概要沒有關鍵詞，全靠教師填寫的三欄。'));
     if(hAll.length){
       add(hObj.length ? 'ok' : 'warn', hObj.length ? '教學目標有寫到 AI。' : '教學目標沒有寫到 AI：建議寫出學生要學會用 AI 做什麼。');
