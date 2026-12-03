@@ -5293,8 +5293,8 @@
       if(!authToken()){ needLogin(); return; }
       if(d.status === '已送出'){ d.status = '編輯中'; draftEditing = true; draftSave(); renderDraftCard(); return; }
       var miss = draftDiffs(d.data).filter(function(x){ return !String(x.c.reason || '').trim(); }).length;
-      var bad = draftChecks(d.data).filter(function(k){ return k.ok === false; }).length;
-      if(!window.confirm('確認存檔 ' + DRAFT_YEAR + ' 學年度課程計畫表？' + (miss ? '\n・尚有 ' + miss + ' 筆異動未填理由' : '') + (bad ? '\n・學分檢核有 ' + bad + ' 項不符' : '') + '\n確認後將鎖定，可匯出列印送系院校課程委員會；需要修改時按「解除確認」。')) return;
+      var badL = draftChecks(d.data).filter(function(k){ return k.ok === false; }), bad = badL.length;
+      if(!window.confirm('確認存檔 ' + DRAFT_YEAR + ' 學年度課程計畫表？' + (miss ? '\n・尚有 ' + miss + ' 筆異動未填理由' : '') + (bad ? '\n・學分檢核有 ' + bad + ' 項不符：' + badL.map(function(k){ return '\n　✕ ' + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need)); }).join('') + '\n　（仍可存檔）' : '') + '\n確認後將鎖定，可匯出列印送系院校課程委員會；需要修改時按「解除確認」。')) return;
       d.status = '已送出'; draftEditing = false; draftSave(); renderDraftCard();
     };
     if(locked) return;
@@ -5586,8 +5586,9 @@
     ws3.getCell(after, 1).value = '學分規範異動：' + (rch.length ? rch.map(function(k){ return k[1] + ' ' + (br[k[0]] === '' ? '—' : br[k[0]]) + ' → ' + (R[k[0]] === '' ? '—' : R[k[0]]); }).join('；') : '無');
     ws3.getCell(after, 1).font = F3(); ws3.getCell(after, 1).alignment = {wrapText:true}; ws3.getRow(after).height = 22;
     ws3.mergeCells(after + 1, 1, after + 1, MC);
-    ws3.getCell(after + 1, 1).value = '學分檢核：' + draftChecks(data).map(function(k){ return (k.ok === null ? '' : (k.ok ? '✓' : '✕')) + (k.text || (k.label + ' 計畫表 ' + k.have + '／規範 ' + k.need)); }).join('；');
-    ws3.getCell(after + 1, 1).font = F3(); ws3.getCell(after + 1, 1).alignment = {wrapText:true}; ws3.getRow(after + 1).height = 40;
+    var ckAll = draftChecks(data), ckBad = ckAll.filter(function(k){ return k.ok === false; }).length;
+    ws3.getCell(after + 1, 1).value = '學分檢核' + (ckBad ? '（' + ckBad + ' 項不符）' : '') + '：' + ckAll.map(function(k){ return (k.ok === null ? '' : (k.ok ? '✓' : '✕')) + (k.text || (k.label + ' 計畫表 ' + k.have + '／規範 ' + k.need)); }).join('；');
+    ws3.getCell(after + 1, 1).font = ckBad ? Object.assign(F3(), {bold:true, color:{argb:'FFC00000'}}) : F3(); ws3.getCell(after + 1, 1).alignment = {wrapText:true}; ws3.getRow(after + 1).height = 40;
 
     return wb.xlsx.writeBuffer().then(function(buf){
       var a = document.createElement('a'), url = URL.createObjectURL(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
@@ -5861,11 +5862,12 @@
     T.order.forEach(function(c){
       if(pvCol && c !== pvCol) return;
       Object.keys(T.tree[c].depts).sort().forEach(function(d){
-        var tr = T.tree[c].depts[d], ds = '未建立', dk = 'none';
+        var tr = T.tree[c].depts[d], ds = '未建立', dk = 'none', ck = [];
         tr.forEach(function(t){
           var off = PLAN_DATA.rows.some(function(r){ return r['系所'] === t && r['入學學年度'] === DRAFT_YEAR; }), x = DRAFTS[DRAFT_YEAR + '||' + t];
           if(off){ ds = '正式計畫表'; dk = 'ok'; return; }
           if(!x){ pend++; loadDraft(t); if(dk === 'none'){ ds = '讀取中…'; dk = 'wait'; } return; }
+          if(x.data) draftChecks(x.data).forEach(function(k){ if(k.ok === false) ck.push((tr.length > 1 ? t + '：' : '') + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need))); });
           if(x.data){ if(x.status === '已送出'){ if(dk !== 'ok'){ ds = '已確認'; dk = 'ok'; } } else if(dk !== 'ok'){ ds = '編輯中'; dk = 'ele'; } }
         });
         var s16 = hmWithYear(DRAFT_YEAR, function(){ return hmStats(tr); }), s15 = hmWithYear(DRAFT_BASE, function(){ return hmStats(tr); });
@@ -5873,7 +5875,7 @@
         var jobs = null; [DRAFT_BASE, DRAFT_YEAR].some(function(y){ var x = industryState[y + '||' + d]; if(x){ jobs = x; return x.length > 0; } return false; });
         if(!jobs){ pend++; loadIndustryFromCloud(DRAFT_BASE, d); }
         var nc = cp ? cp.filter(function(a){ return a && a.name; }).length : null, nj = jobs ? jobs.filter(function(j){ return j.title; }).length : null;
-        rows.push({col:c, dept:d, ds:ds, dk:dk, s16:s16, s15:s15, nc:nc, nj:nj, map:(dk === 'ok' || dk === 'ele') && nc > 0});
+        rows.push({col:c, dept:d, ds:ds, dk:dk, ck:ck, s16:s16, s15:s15, nc:nc, nj:nj, map:(dk === 'ok' || dk === 'ele') && nc > 0});
       });
     });
     var cnt = function(f){ return rows.filter(f).length; };
@@ -5882,7 +5884,7 @@
     document.getElementById('pvTitle').textContent = pvCol || '全校';
     var h = '<div class="stat-row" style="grid-template-columns:repeat(4,1fr);">' +
       tile('學系／學程', rows.length + '<small>系</small>', pvCol ? escapeHtml(pvCol) : '全校') +
-      tile(DRAFT_YEAR + ' 課程架構已確認', cnt(function(r){ return r.dk === 'ok'; }) + '<small>／' + rows.length + '</small>', '編輯中 ' + cnt(function(r){ return r.dk === 'ele'; }) + '・未建立 ' + cnt(function(r){ return r.dk === 'none'; })) +
+      tile(DRAFT_YEAR + ' 課程架構已確認', cnt(function(r){ return r.dk === 'ok'; }) + '<small>／' + rows.length + '</small>', '編輯中 ' + cnt(function(r){ return r.dk === 'ele'; }) + '・未建立 ' + cnt(function(r){ return r.dk === 'none'; }) + (cnt(function(r){ return r.ck.length; }) ? '・<b style="color:var(--critical)">學分檢核不符 ' + cnt(function(r){ return r.ck.length; }) + ' 系</b>' : '')) +
       tile(DRAFT_YEAR + ' 科目盤點完成', cnt(function(r){ return r.s16.total && r.s16.tagged >= r.s16.total; }) + '<small>／' + rows.length + '</small>', '已盤點科目 ' + rows.reduce(function(n, r){ return n + r.s16.tagged; }, 0) + '／' + rows.reduce(function(n, r){ return n + r.s16.total; }, 0)) +
       tile('可產生 AI 賦能課程地圖', cnt(function(r){ return r.map; }) + '<small>／' + rows.length + '</small>', '已有 ' + DRAFT_YEAR + ' 計畫表且已建立專業 AI 能力') + '</div>';
     h += '<div class="card"><div class="card-head"><h3>各學系進度</h3></div><div class="hint">依科目計算（一個學科代碼一筆），與首頁儀表板同一套資料。' + (pend ? '還有部分資料讀取中，表格會陸續更新…' : '') + '</div>' +
@@ -5890,7 +5892,8 @@
       rows.map(function(r){
         var p16 = pct(r.s16);
         return '<tr><td>' + escapeHtml(r.col) + '</td><th>' + escapeHtml(r.dept) + '</th>' +
-          '<td><span class="cv-pill ' + (r.dk === 'ok' ? 'cv-ok' : r.dk === 'ele' ? 'cv-ele' : r.dk === 'none' ? 'cv-none' : '') + '">' + r.ds + '</span></td>' +
+          '<td><span class="cv-pill ' + (r.dk === 'ok' ? 'cv-ok' : r.dk === 'ele' ? 'cv-ele' : r.dk === 'none' ? 'cv-none' : '') + '">' + r.ds + '</span>' +
+            (r.ck.length ? '<div class="pv-ck" style="margin-top:4px;color:var(--critical);font-size:12px;font-weight:700;line-height:1.5;">✕ 學分檢核 ' + r.ck.length + ' 項不符' + r.ck.map(function(x){ return '<div style="font-weight:400;">' + escapeHtml(x) + '</div>'; }).join('') + '</div>' : '') + '</td>' +
           '<td><div class="pv-prog"><i><u style="width:' + p16 + '%"></u></i><span>' + r.s16.tagged + '／' + r.s16.total + '</span></div></td>' +
           '<td class="pv-sm">' + r.s15.tagged + '／' + r.s15.total + '</td>' +
           '<td>' + (r.nj === null || r.nc === null ? '<span class="hint" style="margin:0;">讀取中…</span>' : '職業 ' + r.nj + '・能力 ' + r.nc + (r.map ? ' <span class="cv-pill cv-ok">可產生</span>' : '')) + '</td></tr>';
