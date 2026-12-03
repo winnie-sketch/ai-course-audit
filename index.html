@@ -971,6 +971,7 @@
                 <button class="btn" id="saveDraftBtn" style="width:auto;flex:1;">儲存草稿</button>
                 <button class="btn primary" id="markDoneBtn" style="width:auto;flex:1;">標記完成</button>
               </div>
+              <div id="tagSaveMsg" style="display:none;margin-top:10px;font-size:13px;font-weight:700;"></div>
               <div class="alert-warn stmt-warn" id="stmtWarn" style="display:none;"></div>
               <div id="noAiDoneNote" style="display:none;margin-top:16px;padding:12px 15px;border-radius:10px;background:var(--good-bg);color:var(--good);font-weight:700;font-size:13px;">✓ 已完成盤點（本課程不涉及AI）。點選當下即自動存檔，不需要再按其他按鈕。</div>
             </div>
@@ -1938,6 +1939,8 @@
     currentSubject = null;
     document.getElementById('saveDraftBtn').textContent = '儲存草稿';
     document.getElementById('markDoneBtn').textContent = '標記完成';
+    document.getElementById('saveDraftBtn').disabled = document.getElementById('markDoneBtn').disabled = false;
+    var tsm0 = document.getElementById('tagSaveMsg'); if(tsm0) tsm0.style.display = 'none';
     currentCourseId = id;
     var c = COURSES.find(function(x){ return x.id === id; });
     if(!c) return;
@@ -3498,6 +3501,7 @@
     } else { note.style.display = 'none'; }
     document.getElementById('saveDraftBtn').textContent = '儲存草稿';
     document.getElementById('markDoneBtn').textContent = '確認標註';
+    tagSaveBusy(false); var tsm = document.getElementById('tagSaveMsg'); if(tsm){ tsm.style.display = 'none'; tsm.innerHTML = ''; }
     renderSubjectAi(rec);
     renderDimGroups(rec);
     renderEvidence(rec);
@@ -4968,8 +4972,40 @@
       '</tbody></table></div>';
     return gap.length;
   }
+  // 標註存檔的即時回饋：按下去馬上顯示「存檔中…」，存好留下訊息與「下一門待確認」
+  function tagSaveBusy(on, status){
+    var d = document.getElementById('saveDraftBtn'), m = document.getElementById('markDoneBtn');
+    if(!d || !m) return;
+    d.disabled = m.disabled = !!on;
+    d.textContent = on && status === '草稿' ? '存檔中…' : '儲存草稿';
+    m.textContent = on && status !== '草稿' ? '存檔中…' : '確認標註';
+  }
+  function nextPendingSubject(code){
+    var list = planTrackCodes().map(function(x){ return x.code; }), i = list.indexOf(code);
+    for(var k = 1; k <= list.length; k++){
+      var c = list[(i + k + list.length) % list.length];
+      if(c !== code && tagKind(c) !== 'ok' && tagKind(c) !== 'noai') return c;
+    }
+    return null;
+  }
+  function tagSaveDone(code, status, ok){
+    if(code !== currentSubject) return;
+    tagSaveBusy(false);
+    var el = document.getElementById('tagSaveMsg'); if(!el) return;
+    el.style.display = 'block';
+    if(!ok){ el.style.color = 'var(--critical)'; el.innerHTML = '✗ 雲端儲存失敗，請再按一次「' + (status === '草稿' ? '儲存草稿' : '確認標註') + '」。'; return; }
+    var nx = nextPendingSubject(code), nm = '';
+    if(nx){ var r = planRows(planSel.track, planSel.year).filter(function(x){ return x['學科代碼'] === nx; })[0]; nm = (r && r['科目名稱']) || (TAGS[nx] && TAGS[nx].name) || nx; }
+    el.style.color = 'var(--good)';
+    el.innerHTML = '✓ ' + (status === '草稿' ? '草稿已存檔' : '已確認並存檔') + '（' + escapeHtml(fmtTime(new Date())) + '）' +
+      (nx ? ' <button type="button" class="btn" id="tagNextBtn" style="width:auto;padding:3px 12px;margin-left:8px;">下一門待確認：' + escapeHtml(nm) + ' →</button>'
+          : (status === '草稿' ? '' : '<span style="margin-left:8px;">本系計畫表科目都已確認。</span>'));
+    var nb = document.getElementById('tagNextBtn'); if(nb) nb.onclick = function(){ openSubject(nx); };
+  }
   function saveSubject(code, rec, status){
     if(!authToken()){ needLogin('tag'); return; }
+    tagSaveBusy(true, status);
+    var tsm = document.getElementById('tagSaveMsg'); if(tsm){ tsm.style.display = 'block'; tsm.style.color = 'var(--ink-2)'; tsm.textContent = '存檔中…（約需幾秒）'; }
     var name = document.getElementById('dcName').textContent;
     var ratings = rec.aiInvolved ? rec.ratings : {};
     var stmt = {};
@@ -4985,9 +5021,9 @@
       fetch(WEBAPP_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'},
         body: JSON.stringify({type:'tag', fw:TAG_FW, code:code, dept:planSel.track, year:year, backfill:backfill, name:name, aiInvolved:rec.aiInvolved, ratings:ratings,
           evidence:serializeEvidence(rec.aiInvolved ? rec.evidence : {}), stmt:stmt, status:status, auth:authToken()})})
-        .then(function(){ toast(status === '已確認' ? '已確認並存檔' : '草稿已存檔'); })
-        .catch(function(){ toast('雲端儲存失敗，請稍後再試'); });
-    }
+        .then(function(){ toast(status === '已確認' ? '已確認並存檔' : '草稿已存檔'); tagSaveDone(code, status, true); })
+        .catch(function(){ toast('雲端儲存失敗，請稍後再試'); tagSaveDone(code, status, false); });
+    } else { tagSaveDone(code, status, true); }
     renderPlanCard(); renderPlanRadar(); renderPlanProgress(); renderIndustryJobs(); renderIndustryGap();
     var note = document.getElementById('dcTeacherChg'); note.style.display = 'none';
     document.getElementById('dcMeta').textContent = document.getElementById('dcMeta').textContent.replace(/・ [^・]+$/, '・ ' + tagStatusLabel(code));
