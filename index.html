@@ -547,6 +547,15 @@
   html.view-mode .fb-top{width:auto;margin:0;}
   .hm-fb{margin-left:auto;flex:0 0 auto;border:1px solid var(--border);background:var(--surface-raised);color:var(--accent);border-radius:8px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
   .hm-fb:hover{border-color:var(--accent);}
+  .nt-head{margin:12px 0 8px;font-size:13px;color:var(--ink-2);}
+  .nt-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;}
+  .nt-card{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-raised);font-size:13px;}
+  .nt-card.warn{border-color:color-mix(in srgb, var(--warning) 60%, var(--border));}
+  .nt-name{font-weight:700;color:var(--ink);font-size:14px;}
+  .nt-courses{color:var(--ink-2);margin:3px 0 6px;line-height:1.5;}
+  .nt-warn{font-size:12px;color:var(--critical);margin:0 0 6px;}
+  .nt-btns{display:flex;gap:6px;flex-wrap:wrap;}
+  .nt-btns .btn{width:auto;padding:4px 10px;font-size:12px;text-decoration:none;}
   .fb-kinds{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
   .fb-kinds label{border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-size:12.5px;cursor:pointer;}
   .fb-kinds input{display:none;}
@@ -1872,9 +1881,12 @@
       collegeSel.value = forcedCourse.college;
       populateDepts(forcedYear, campus, forcedCourse.college);
       deptSel.value = forcedDept;
-      yearSel.disabled = campusSel.disabled = collegeSel.disabled = deptSel.disabled = true;
-      document.getElementById('deptLockNote').style.display = 'block';
+      if(VIEW !== 'teacher'){   // 老師的專屬連結只帶入系所，不鎖定（老師可能也教其他系的課）
+        yearSel.disabled = campusSel.disabled = collegeSel.disabled = deptSel.disabled = true;
+        document.getElementById('deptLockNote').style.display = 'block';
+      }
       selectDept(forcedDept);
+      if(VIEW === 'teacher' && params.get('course')) deepLinkCourse(params.get('course'));
     } else {
       // 一般進入：預設先選 115 學年度（本學期正式盤點年度）
       currentYear = defaultYear();
@@ -4709,22 +4721,53 @@
     var t = past[0], term = t.academicYear + '-' + (t.term === '上學期' ? '1' : t.term === '下學期' ? '2' : '暑');
     return {cur:false, term:term, names:uniq(past.filter(function(c){ return c.academicYear === t.academicYear && c.term === t.term; }).map(function(c){ return c.teacher; }))};
   }
-  function notifyText(rows){
-    var url = location.origin + location.pathname + '?view=teacher';
-    var L = ['各位老師好：', '',
-      '本系下列 ' + EVAL.label + ' 課程經學系標註涉及 AI 能力。教育部「AI人才培育協作輔導團」將以「課程名稱＋課程大綱（課程概要、教學目標、授課方式、成績評定）」評估各課程的 AI 能力，先以 AI 關鍵詞初篩，再依 0–5 分規準判定。',
-      '請老師於 116 年 2 月 22 日前完成 ' + EVAL.label + ' 教學計畫表；撰寫時，把課程中「實際會做」的 AI 學習活動，具體寫進教學目標、授課方式與成績評定（只寫在週次進度不會被採計）。', '',
-      '可使用「AI 同事」協助撰寫（免登入、內容自動暫存在老師自己的電腦，兼任老師也能用）：', url, '',
-      '課程與學系希望培養的 AI 能力：'];
+  // 給老師的專屬連結：打開就是這門課（學系希望培養的 AI 能力在頁面 ② 自動帶出）
+  function teacherLink(code){
+    return location.origin + location.pathname + '?view=teacher&dept=' + encodeURIComponent(currentDept) + '&course=' + encodeURIComponent(code);
+  }
+  function deepLinkCourse(code){
+    var tries = 0;
+    (function poll(){
+      var s = document.getElementById('coSel');
+      if(s && Array.prototype.some.call(s.options, function(o){ return o.value === code; })){
+        if(s.value !== code){ s.value = code; s.dispatchEvent(new Event('change', {bubbles:true})); }
+        if(s.scrollIntoView) s.scrollIntoView({block:'start'});
+        return;
+      }
+      if(++tries < 60) setTimeout(poll, 1000);
+    })();
+  }
+  // 依授課教師分組：一位老師一則短通知，只列他自己的課
+  function notifyGroups(rows){
+    var map = {}, order = [];
     rows.forEach(function(r){
-      L.push('・' + r.name + '（' + r.code + '）' + (r.d116 ? '（116 學年度起刪除，本學期仍請寫清楚）' : ''));
-      ['A','B','C','D'].filter(function(dm){ return (r.dims[dm] || 0) >= 1; }).sort(function(a, b){ return r.dims[b] - r.dims[a]; }).forEach(function(dm){
-        var st = dimStmts({stmt:r.stmt}, dm);
-        L.push('　' + DIM_NAME[dm] + '：' + LEVEL_PLAIN[r.dims[dm]] + (st.length ? '。學系寫的具體能力：' + st.join('；') : ''));
+      var names = r.tch.names.length ? r.tch.names : ['（尚無授課教師資料）'];
+      names.forEach(function(n){
+        if(!map[n]){ map[n] = {name:n, rows:[], cur:true, terms:[]}; order.push(n); }
+        map[n].rows.push(r);
+        if(!r.tch.cur){ map[n].cur = false; if(r.tch.term && map[n].terms.indexOf(r.tch.term) < 0) map[n].terms.push(r.tch.term); }
       });
     });
-    L.push('', '只寫實際會教的內容；若課程實際上沒有某項 AI 活動，請與學系聯繫調整標註。', '請於（請學系填入期限）前完成上傳。謝謝老師！');
+    return order.map(function(n){ return map[n]; });
+  }
+  function notifyTeacherText(g){
+    var hello = g.name.charAt(0) === '（' ? '老師您好：' : g.name + ' 老師您好：';
+    var L = [hello, '',
+      '本系下列 ' + EVAL.label + ' 課程經學系標註涉及 AI 能力，請老師於 116 年 2 月 22 日前完成教學計畫表，把課程中「實際會做」的 AI 學習活動寫進教學目標、授課方式與成績評定。', ''];
+    g.rows.forEach(function(r){ L.push('・' + r.name + (r.d116 ? '（116 學年度起刪除，本學期仍請寫清楚）' : '') + '：' + teacherLink(r.code)); });
+    L.push('', '點連結會直接打開這門課，學系希望培養的 AI 能力已列在頁面上，AI 會陪伴您寫教學計畫表（免登入，兼任老師也能用）。',
+      '若課程實際上沒有相關 AI 活動，請與學系聯繫。謝謝老師！', '', currentDept);
     return L.join('\n');
+  }
+  function notifyCopyText(text, msg){
+    var good = function(){ msg.className = 'chef-msg ok'; msg.textContent = '已複製，可貼到 Email 或 LINE。'; };
+    var fallback = function(){
+      var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+      var ok = false; try{ ok = document.execCommand('copy'); }catch(e){}
+      document.body.removeChild(ta);
+      if(ok) good(); else { msg.className = 'chef-msg'; msg.textContent = '無法自動複製，請改按「開啟 Email 草稿」。'; }
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(good).catch(fallback); else fallback();
   }
   function renderNotifyCard(){
     var el = document.getElementById('notifyBody');
@@ -4748,14 +4791,31 @@
             '<span class="ts-flag" style="display:inline;">⚠ 尚無 ' + EVAL.label + ' 排課資料</span>' + (r.tch.names.length ? '<br>最近 ' + escapeHtml(r.tch.term) + '：' + escapeHtml(r.tch.names.join('、')) : '') + '<br><span class="hint" style="margin:0;">請依 ' + EVAL.label + ' 排課確認</span>') +
           '</td><td>' + st + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
-      '<div class="chef-btns"><button type="button" class="btn" id="ntCopy" data-view="1">複製給老師的通知文字</button></div>' +
-      '<textarea id="ntText" readonly data-view="1" style="display:none;width:100%;min-height:120px;margin-top:8px;font-size:12px;"></textarea><div class="chef-msg" id="ntMsg"></div>';
+      notifyCardsHtml(rows);
     el.innerHTML = h;
     Array.prototype.forEach.call(el.querySelectorAll('[data-ntcode]'), function(a){ a.onclick = function(ev){ ev.preventDefault(); openSubject(a.dataset.ntcode); }; });
-    document.getElementById('ntCopy').onclick = function(){
-      var ta = document.getElementById('ntText'); ta.value = notifyText(rows);
-      coachCopy(ta, document.getElementById('ntMsg'), '已複製！請依 ' + EVAL.label + ' 排課結果，寄給實際的授課教師。');
-    };
+    var groups = notifyGroups(rows);
+    Array.prototype.forEach.call(el.querySelectorAll('[data-ntg]'), function(b){
+      var g = groups[Number(b.dataset.ntg)], text = notifyTeacherText(g);
+      if(b.dataset.act === 'copy') b.onclick = function(){ notifyCopyText(text, document.getElementById('ntMsg' + b.dataset.ntg)); };
+      else b.href = 'mailto:?subject=' + encodeURIComponent('［' + currentDept + '］請完成 ' + EVAL.label + ' 教學計畫表（AI 學習活動）') + '&body=' + encodeURIComponent(text);
+    });
+  }
+  function notifyCardsHtml(rows){
+    var groups = notifyGroups(rows);
+    return '<div class="nt-head"><b>依授課教師寄送</b>（' + groups.length + ' 位）：每位老師一則短通知，只列他自己的課，每門課附專屬連結。' +
+      '老師點連結會直接打開那門課，學系希望培養的 AI 能力已在頁面上，不用寫進信裡。</div>' +
+      '<div class="nt-cards">' + groups.map(function(g, i){
+        var allPast = g.rows.every(function(r){ return !r.tch.cur; });
+        var warn = g.name.charAt(0) === '（' ? '<div class="nt-warn">⚠ 找不到授課教師，請依 ' + EVAL.label + ' 排課確認後再寄。</div>' :
+          (!g.cur ? '<div class="nt-warn">⚠ ' + (allPast ? '' : '部分課程') + '尚無 ' + EVAL.label + ' 排課資料，這是最近 ' + escapeHtml(g.terms.join('、') || '一次開課') + ' 的授課教師，請依 ' + EVAL.label + ' 排課確認後再寄。</div>' : '');
+        return '<div class="nt-card' + (g.cur ? '' : ' warn') + '"><div class="nt-name">' + escapeHtml(g.name) + (g.name.charAt(0) === '（' ? '' : ' 老師') + '</div>' +
+          '<div class="nt-courses">' + g.rows.map(function(r){ return escapeHtml(r.name); }).join('、') + '</div>' + warn +
+          '<div class="nt-btns"><button type="button" class="btn" data-view="1" data-ntg="' + i + '" data-act="copy">複製這位老師的通知</button>' +
+          '<a class="btn" data-view="1" data-ntg="' + i + '" data-act="mail" href="#">開啟 Email 草稿</a></div>' +
+          '<div class="chef-msg" id="ntMsg' + i + '"></div></div>';
+      }).join('') + '</div>' +
+      '<div class="hint" style="margin-top:6px;">「開啟 Email 草稿」會用電腦預設的郵件程式開出寫好的信，請填入老師的信箱後寄出。</div>';
   }
 
   /* ---------- 菜單健檢師（116 四年 AI 能力分布、只指出缺口不挑課）＋ 概要修訂助手（概要草稿，學系決定） ---------- */
