@@ -524,6 +524,12 @@
   .summary-panel{position:sticky;top:80px;display:flex;flex-direction:column;gap:14px;}
   .radar-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;}
   .radar-caption{font-size:11px;color:var(--muted);text-align:center;}
+  .radar-legend{display:grid;grid-template-columns:1fr 1fr;gap:4px 6px;margin:2px 0 6px;}
+  .rl-item{display:flex;align-items:center;gap:5px;min-width:0;border:1px solid var(--border);background:var(--surface-raised);border-radius:8px;padding:3px 6px;font-size:11px;color:var(--ink);cursor:pointer;text-align:left;font-family:inherit;}
+  .rl-item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}
+  .rl-item small{color:var(--muted);white-space:nowrap;}
+  .rl-item.off{opacity:.4;}
+  .rl-item.off svg{filter:grayscale(1);}
   .radar-empty{padding:30px 10px;text-align:center;color:var(--muted);font-size:12px;}
   .course-search-wrap{position:relative;}
   .course-search-results{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:30;background:var(--surface-raised);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);max-height:260px;overflow-y:auto;display:none;}
@@ -2130,7 +2136,7 @@
       return {dim:dim, avg:avg};
     });
   }
-  function drawRadarOnCanvas(canvas, data){
+  function drawRadarOnCanvas(canvas, data, gridOnly){
     var ctx = canvas.getContext('2d');
     var cx = canvas.width/2, cy = canvas.height/2 - 8, R = 78;
     var n = data.length;
@@ -2163,6 +2169,7 @@
       ctx.textBaseline = Math.abs(Math.sin(ang))<0.2 ? 'middle' : (Math.sin(ang)>0?'top':'bottom');
       ctx.fillText(d.dim.id, lx, ly);
     });
+    if(gridOnly) return;
     ctx.beginPath();
     data.forEach(function(d,i){
       var ang = -Math.PI/2 + i*(2*Math.PI/n);
@@ -3433,6 +3440,26 @@
     })();
   }
   document.addEventListener('click', function(e){ if(e.target && e.target.id === 'adoptAll') adoptAllInherited(); });
+  // 系所能力剖面：本系（全部、僅必修）＋學院＋全校；圖例可點選開關，避免線條太擠
+  var radarShow = {all:true, req:true, col:true, sch:true}, radarTry = 0, radarRetryT = null;
+  function radarPoolRecs(tracks, year){
+    var seen = {}, recs = [], fb = 0;
+    tracks.forEach(function(t){
+      var rows;
+      if(isDraftYear(t, year)){ rows = draftRowsFor(t); if(!rows){ rows = PLAN_DATA.rows.filter(function(r){ return r['系所'] === t && r['入學學年度'] === DRAFT_BASE; }); if(rows.length) fb++; } }
+      else rows = PLAN_DATA.rows.filter(function(r){ return r['系所'] === t && r['入學學年度'] === year; });
+      rows.forEach(function(r){
+        var c = r['學科代碼']; if(!c || seen[c]) return; seen[c] = 1;
+        var rec = tagRecord(c); if(rec && rec.status === 'done') recs.push(rec);
+      });
+    });
+    return {recs:recs, fb:fb};
+  }
+  function radarCollegeOf(dept){
+    var T = hmTree(), hit = null;
+    T.order.forEach(function(c){ if(!hit && T.tree[c].depts[dept]) hit = c; });
+    return {T:T, college:hit};
+  }
   function renderPlanRadar(){
     var wrap = document.getElementById('deptRadarWrap');
     if(!wrap || !isPlanMode()) return;
@@ -3441,18 +3468,39 @@
     var rAll = ratedRecordsFor(all), rReq = ratedRecordsFor(req);
     if(!rAll.length){ wrap.innerHTML = '<div class="radar-empty">尚無已標註（涉及 AI）的科目，<br>暫無法顯示剖面圖</div>'; return; }
     var pend = all.filter(function(c){ var k = tagKind(c.code6); return (k === 'pend' || k === 'conf') && TAGS[c.code6].ai === true; }).length;
+    var year = planSel.year, cx = radarCollegeOf(currentDept), colTracks = [], schTracks = [];
+    cx.T.order.forEach(function(c){ Object.keys(cx.T.tree[c].depts).forEach(function(d){ var tr = cx.T.tree[c].depts[d]; schTracks = schTracks.concat(tr); if(c === cx.college) colTracks = colTracks.concat(tr); }); });
+    var pc = cx.college ? radarPoolRecs(colTracks, year) : {recs:[], fb:0}, ps = radarPoolRecs(schTracks, year);
+    var L = [
+      {k:'all', name:'本系全部', n:rAll.length, recs:rAll, color:dimColor('A'), fill:'rgba(42,120,214,0.16)', dash:[], w:2.2},
+      {k:'req', name:'本系必修', n:rReq.length, recs:rReq, color:dimColor('B'), fill:null, dash:[5, 4], w:1.8},
+      {k:'col', name:cx.college ? cx.college : '學院', n:pc.recs.length, recs:pc.recs, color:dimColor('C'), fill:null, dash:[8, 3, 2, 3], w:1.6},
+      {k:'sch', name:'全校', n:ps.recs.length, recs:ps.recs, color:'#8a8780', fill:null, dash:[2, 3], w:1.6}
+    ];
+    var sw = function(l){ return '<svg width="22" height="8" style="vertical-align:middle;"><line x1="1" y1="4" x2="21" y2="4" stroke="' + l.color + '" stroke-width="2.4" stroke-dasharray="' + l.dash.join(' ') + '"/></svg>'; };
+    var fbN = Math.max(pc.fb, ps.fb);
+    // 其他學系的資料可能還在讀取，學院或全校還沒有資料時稍後重畫
+    clearTimeout(radarRetryT);
+    if(((cx.college && !pc.recs.length) || !ps.recs.length) && radarTry < 20){ radarTry++; radarRetryT = setTimeout(renderPlanRadar, 1500); } else radarTry = 0;
     wrap.innerHTML = '<canvas id="deptRadarWrapCanvas" width="260" height="230"></canvas>' +
-      '<div class="radar-caption"><span style="color:' + dimColor('A') + ';font-weight:700">━ 全部科目</span>（' + rAll.length + ' 門）　' +
-      '<span style="color:' + dimColor('B') + ';font-weight:700">┅ 僅必修</span>（' + rReq.length + ' 門）<br>依計畫表上涉及 AI 的已標註科目平均' + (pend ? '；含 ' + pend + ' 門尚待學系確認' : '') + '</div>';
-    var series = [{data:dimAveragesFromIndicatorAvgs(indicatorAveragesFor(rAll)), color:dimColor('A'), fill:'rgba(42,120,214,0.14)'}];
-    if(rReq.length) series.push({data:dimAveragesFromIndicatorAvgs(indicatorAveragesFor(rReq)), color:dimColor('B'), fill:'rgba(235,104,52,0.10)', dash:true});
-    drawRadarSeries(document.getElementById('deptRadarWrapCanvas'), series);
+      '<div class="radar-legend">' + L.map(function(l){
+        var off = !radarShow[l.k] || !l.n;
+        return '<button type="button" class="rl-item' + (off ? ' off' : '') + '" data-rl="' + l.k + '"' + (l.n ? '' : ' disabled') + ' title="點一下顯示／隱藏">' + sw(l) + '<span>' + escapeHtml(l.name) + '</span><small>' + l.n + ' 門</small></button>';
+      }).join('') + '</div>' +
+      '<div class="radar-caption">涉及 AI 的已標註科目，A～D 平均等級（0～5）；學院、全校同一學科代碼只算一次。點圖例可開關線條。' +
+      (pend ? '本系含 ' + pend + ' 門尚待確認。' : '') + (fbN && String(year) === DRAFT_YEAR ? '尚未讀到 ' + DRAFT_YEAR + ' 草稿的學系以 ' + DRAFT_BASE + ' 計畫表計算。' : '') + '</div>';
+    var series = [];
+    L.forEach(function(l){ if(radarShow[l.k] && l.n) series.push({data:dimAveragesFromIndicatorAvgs(indicatorAveragesFor(l.recs)), color:l.color, fill:l.fill, dash:l.dash, w:l.w, pts:l.k === 'all'}); });
+    var cv = document.getElementById('deptRadarWrapCanvas');
+    if(series.length) drawRadarSeries(cv, series);
+    else drawRadarOnCanvas(cv, dimAveragesFromIndicatorAvgs(indicatorAveragesFor([])), true);
+    Array.prototype.forEach.call(wrap.querySelectorAll('[data-rl]'), function(b){ b.onclick = function(){ radarShow[b.dataset.rl] = !radarShow[b.dataset.rl]; renderPlanRadar(); }; });
   }
   function drawRadarSeries(canvas, series){
-    drawRadarOnCanvas(canvas, series[0].data);   // 底圖＋第一條
+    drawRadarOnCanvas(canvas, series[0].data, true);   // 只畫底圖（格線、軸標）
     var ctx = canvas.getContext('2d');
     var cx = canvas.width/2, cy = canvas.height/2 - 8, R = 78, n = series[0].data.length;
-    series.slice(1).forEach(function(sr){
+    series.slice().reverse().forEach(function(sr){   // 後面的先畫，讓本系（第一條）疊在最上面
       ctx.beginPath();
       sr.data.forEach(function(d, i){
         var ang = -Math.PI/2 + i*(2*Math.PI/n), r = R*(d.avg/5);
@@ -3460,9 +3508,14 @@
         if(i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.closePath();
-      ctx.setLineDash(sr.dash ? [5, 4] : []);
-      ctx.fillStyle = sr.fill; ctx.strokeStyle = sr.color; ctx.lineWidth = 2;
-      ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      ctx.setLineDash(sr.dash === true ? [5, 4] : (sr.dash || []));
+      ctx.strokeStyle = sr.color; ctx.lineWidth = sr.w || 2;
+      if(sr.fill){ ctx.fillStyle = sr.fill; ctx.fill(); }
+      ctx.stroke(); ctx.setLineDash([]);
+      if(sr.pts) sr.data.forEach(function(d, i){
+        var ang = -Math.PI/2 + i*(2*Math.PI/n), r = R*(d.avg/5);
+        ctx.beginPath(); ctx.arc(cx + r*Math.cos(ang), cy + r*Math.sin(ang), 3, 0, 2*Math.PI); ctx.fillStyle = dimColor(d.dim.id); ctx.fill();
+      });
     });
   }
 
