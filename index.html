@@ -542,6 +542,17 @@
   .modal-head h3{font-size:14.5px;margin:0;}
   .modal-close{background:none;border:none;font-size:16px;color:var(--muted);cursor:pointer;line-height:1;padding:4px;}
   .modal-box.wide{max-width:520px;}
+  .fb-fab{position:fixed;right:16px;bottom:16px;z-index:90;border:1px solid var(--border);background:var(--surface-raised);color:var(--ink);border-radius:999px;padding:9px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;box-shadow:var(--shadow);}
+  .fb-fab:hover{border-color:var(--accent);color:var(--accent);}
+  .fb-kinds{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
+  .fb-kinds label{border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-size:12.5px;cursor:pointer;}
+  .fb-kinds input{display:none;}
+  .fb-kinds label:has(input:checked){border-color:var(--accent);color:var(--accent);font-weight:700;background:color-mix(in srgb, var(--accent) 8%, transparent);}
+  #fbModal textarea{width:100%;min-height:110px;box-sizing:border-box;border:1px solid var(--border);border-radius:8px;padding:8px;font:inherit;font-size:13px;}
+  #fbModal input[type=email]{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:8px;padding:7px 8px;font:inherit;font-size:13px;}
+  .fb-ctx{font-size:12px;color:var(--ink-2);background:var(--page);border-radius:8px;padding:6px 9px;margin:8px 0;line-height:1.6;}
+  .fb-link{background:none;border:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;font-size:inherit;}
+  @media print{.fb-fab{display:none!important;}}
   .ind-modal-meta{margin:0 0 12px;}
   .ind-modal-list{max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;}
   .ind-modal-row{display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--surface);}
@@ -1243,6 +1254,29 @@
   </div>
 </div>
 
+<button type="button" class="fb-fab" id="fbFab" title="操作有問題、資料有誤或想要新功能，都可以告訴註課組">💬 問註課組</button>
+<div class="modal-overlay" id="fbModal">
+  <div class="modal-box wide">
+    <div class="modal-head"><h3>問註課組／回報問題</h3><button class="modal-close" id="fbClose" type="button">✕</button></div>
+    <div id="fbForm">
+      <div class="hint" style="margin:0;">操作卡住、資料有誤、想要新功能，都可以直接寫給教務處註冊課務一、二組。</div>
+      <div class="fb-kinds" id="fbKinds">
+        <label><input type="radio" name="fbKind" value="操作問題" checked>操作問題</label>
+        <label><input type="radio" name="fbKind" value="資料有誤">資料有誤</label>
+        <label><input type="radio" name="fbKind" value="功能建議">功能建議</label>
+        <label><input type="radio" name="fbKind" value="其他">其他</label>
+      </div>
+      <textarea id="fbText" maxlength="2000" placeholder="請描述遇到的情況或建議，例如：按了哪個按鈕、出現什麼訊息、希望系統怎麼做。"></textarea>
+      <div class="hint" style="margin:4px 0 8px;">請勿填寫學生個資。</div>
+      <label class="hint" style="display:block;margin:0 0 4px;">回覆信箱（選填，需要回覆時請留）</label>
+      <input type="email" id="fbEmail" maxlength="120" placeholder="例如 name@g2.usc.edu.tw">
+      <div class="fb-ctx" id="fbCtx"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="btn" id="fbCancel" style="width:auto;">取消</button><button type="button" class="btn primary" id="fbSend" style="width:auto;">送出</button></div>
+      <div id="fbMsg" style="margin-top:8px;font-size:13px;font-weight:700;"></div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="indicatorModal">
   <div class="modal-box wide">
     <div class="modal-head"><h3 id="indModalTitle">指標詳情</h3><button class="modal-close" id="indModalClose">✕</button></div>
@@ -1466,7 +1500,7 @@
     '#draftCard .dr-card', '#draftCard .dr-add', '#draftCard button', '#draftCard input', '#draftCard select', '#adoptAll', '.a3-btn'].join(',');
   function editGate(e){
     var t = e.target;
-    if(!t || !t.closest || !t.closest(EDIT_SEL) || t.closest('input[type=search]') || t.closest('[data-view]')) return;
+    if(!t || !t.closest || !t.closest(EDIT_SEL) || t.closest('input[type=search]') || t.closest('[data-view]') || t.closest('[data-fb]')) return;
     if(authToken()){
       if(canEditDept(editDeptNow())) return;
       // 已登入但不是自己的學系：可以看，不能改
@@ -1666,6 +1700,56 @@
   function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
   function dimColor(dimId){ return cssVar('--dim-' + dimId.toLowerCase()); }
 
+  /* ---------- 問註課組／回報問題：自動附上頁面、學系、課號，寫入「意見回饋」分頁並寄信通知 ---------- */
+  var FB_PAGE = {plan:'課程架構調整', tag:'課程盤點', ind:'產業對接', comp:'AI 賦能課程地圖', dash:'進度總覽', teacher:'授課教師：教學計畫表'};
+  function fbContext(){
+    var sel = function(id){ var el = document.getElementById(id); return el && el.value ? el.value : ''; };
+    var page = (typeof VIEW !== 'undefined' && VIEW && FB_PAGE[VIEW]) || ((typeof deptTab !== 'undefined' && deptTab) ? '首頁（' + deptTab + '）' : '首頁');
+    var course = '';
+    try{
+      if(VIEW === 'teacher' && coach && coach.code){ var o = document.querySelector('#coSel option:checked'); course = o ? o.textContent.trim() : coach.code; }
+      else if(currentSubject){ var nm = document.getElementById('dcName'); course = (nm ? nm.textContent.trim() + ' ' : '') + '（' + currentSubject + '）'; }
+    }catch(e){}
+    return {page:page, campus:sel('campusSelect'), dept:currentDept || sel('deptSelect'), course:course};
+  }
+  function openFeedback(kind, prefill){
+    var m = document.getElementById('fbModal'); if(!m) return;
+    var c = fbContext();
+    document.getElementById('fbCtx').innerHTML = '<b>會一併附上：</b>' + escapeHtml(c.page) + (c.campus ? '・' + escapeHtml(c.campus) : '') + (c.dept ? '・' + escapeHtml(c.dept) : '') +
+      (c.course ? '・' + escapeHtml(c.course) : '') + '<br>讓註課組知道您在哪一頁、看哪門課，不用另外說明。';
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=fbKind]'), function(r){ r.checked = r.value === (kind || '操作問題'); });
+    var ta = document.getElementById('fbText'); if(prefill && !ta.value) ta.value = prefill;
+    var em = document.getElementById('fbEmail'); if(!em.value){ var a = readAuth(); if(a && a.email) em.value = a.email; }
+    document.getElementById('fbMsg').textContent = ''; document.getElementById('fbSend').disabled = false;
+    m.style.display = 'flex'; setTimeout(function(){ ta.focus(); }, 50);
+  }
+  function closeFeedback(){ var m = document.getElementById('fbModal'); if(m) m.style.display = 'none'; }
+  function sendFeedback(){
+    var text = document.getElementById('fbText').value.trim(), msg = document.getElementById('fbMsg'), btn = document.getElementById('fbSend');
+    if(!text){ msg.style.color = 'var(--critical)'; msg.textContent = '請先寫下內容。'; return; }
+    if(!WEBAPP_URL){ msg.style.color = 'var(--critical)'; msg.textContent = '目前無法連到雲端，請改用 Email 聯繫註課組。'; return; }
+    var em = document.getElementById('fbEmail').value.trim();
+    if(em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ msg.style.color = 'var(--critical)'; msg.textContent = '回覆信箱格式不正確。'; return; }
+    var kindEl = document.querySelector('input[name=fbKind]:checked'), c = fbContext();
+    var d = new Date(), p2 = function(n){ return (n < 10 ? '0' : '') + n; };
+    var id = 'FB' + String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + Math.random().toString(36).slice(2, 6).toUpperCase().replace(/[^A-Z0-9]/g, 'X').padEnd(4, 'X');
+    btn.disabled = true; msg.style.color = 'var(--ink-2)'; msg.textContent = '送出中…';
+    fetch(WEBAPP_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({type:'feedback', id:id, kind:kindEl ? kindEl.value : '其他', text:text, email:em, page:c.page, campus:c.campus, dept:c.dept, course:c.course, auth:authToken()})})
+      .then(function(){
+        msg.style.color = 'var(--good)'; msg.innerHTML = '✓ 已送出，編號 <b>' + id + '</b>。' + (em ? '註課組會回信到 ' + escapeHtml(em) + '。' : '沒有留信箱，註課組無法回信；若需要回覆請再送一次並留信箱。');
+        document.getElementById('fbText').value = ''; btn.disabled = false;
+      })
+      .catch(function(){ btn.disabled = false; msg.style.color = 'var(--critical)'; msg.textContent = '✗ 送出失敗，請稍後再試，或直接 Email 聯繫註課組。'; });
+  }
+  document.addEventListener('click', function(e){
+    var t = e.target; if(!t || !t.closest) return;
+    if(t.closest('#fbFab')){ openFeedback(); return; }
+    var fb = t.closest('[data-fb]'); if(fb){ e.preventDefault(); openFeedback(fb.dataset.fb, fb.dataset.fbText || ''); return; }
+    if(t.closest('#fbClose') || t.closest('#fbCancel') || t.id === 'fbModal'){ closeFeedback(); return; }
+    if(t.closest('#fbSend')) sendFeedback();
+  });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeFeedback(); });
   function toast(msg){
     var t = document.getElementById('toast');
     t.textContent = msg;
@@ -5046,7 +5130,7 @@
     tagSaveBusy(false);
     var el = document.getElementById('tagSaveMsg'); if(!el) return;
     el.style.display = 'block';
-    if(!ok){ el.style.color = 'var(--critical)'; el.innerHTML = '✗ 雲端儲存失敗，請再按一次「' + (status === '草稿' ? '儲存草稿' : '確認標註') + '」。'; return; }
+    if(!ok){ el.style.color = 'var(--critical)'; el.innerHTML = '✗ 雲端儲存失敗，請再按一次「' + (status === '草稿' ? '儲存草稿' : '確認標註') + '」。一直失敗請 <button type="button" class="fb-link" data-fb="操作問題" data-fb-text="按「' + (status === '草稿' ? '儲存草稿' : '確認標註') + '」後出現雲端儲存失敗。">告訴註課組</button>。'; return; }
     var nx = nextPendingSubject(code), nm = '';
     if(nx){ var r = planRows(planSel.track, planSel.year).filter(function(x){ return x['學科代碼'] === nx; })[0]; nm = (r && r['科目名稱']) || (TAGS[nx] && TAGS[nx].name) || nx; }
     el.style.color = 'var(--good)';
@@ -5286,7 +5370,7 @@
           (String(bv) !== String(v) ? '<small class="dr-was">' + DRAFT_BASE + '：' + (bv === '' ? '—' : bv) + '</small>' : '') + '</label>'; }).join('') + '</div>' +
       '<div class="dr-checks">' + checks.map(function(k){
         return '<span class="dr-ck ' + (k.ok === null ? 'na' : (k.ok ? 'ok' : 'bad')) + '">' + (k.ok === null ? '' : (k.ok ? '✓ ' : '✕ ')) + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need)) + '</span>';
-      }).join('') + '</div></div>';
+      }).join('') + (checks.some(function(k){ return k.ok === false; }) ? '<span class="hint" style="margin:0;">檢核不符仍可存檔；規範或檢核有疑問可 <button type="button" class="fb-link" data-fb="操作問題" data-fb-text="學分檢核有疑問：">問註課組</button></span>' : '') + '</div></div>';
     // 四年格狀表
     if(!ro) html += '<div class="hint" style="margin:10px 0 6px;">拖拉卡片可調整<b>類別</b>（拖到另一列，例如系必 → 系選 ＝ 必修改選修）或<b>年級學期</b>（拖到另一欄）；點卡片可改名稱、學分、刪除；每格右下「＋」可新增科目。</div>';
     html += '<div class="table-wrap" style="max-height:none;"><table class="dr-grid"><thead><tr><th class="dr-cat">類別</th>' +
