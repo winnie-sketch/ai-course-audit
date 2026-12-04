@@ -1293,6 +1293,13 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="askModal" style="z-index:300;">
+  <div class="modal-box" style="max-width:440px;">
+    <div class="modal-head"><h3 id="askTitle">請確認</h3><button class="modal-close" id="askClose" type="button">✕</button></div>
+    <div id="askMsg" style="white-space:pre-wrap;font-size:14px;line-height:1.7;color:var(--ink);margin:4px 0 16px;"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="btn" id="askNo" style="width:auto;">取消</button><button type="button" class="btn primary" id="askYes" style="width:auto;">確定</button></div>
+  </div>
+</div>
 <div class="modal-overlay" id="fbModal">
   <div class="modal-box wide">
     <div class="modal-head"><h3>問註課組／回報問題</h3><button class="modal-close" id="fbClose" type="button">✕</button></div>
@@ -1846,16 +1853,8 @@
       var go = function(send){
         if(send && reply && reply.value.indexOf('（請在這裡說明處理結果）') >= 0){ msg.style.color = 'var(--critical)'; msg.textContent = '請先在回覆信裡填寫處理情形。'; return; }
         if(send && st.value === '待處理') st.value = '已回覆';
-        if(send){   // 嵌在協作平台時 window.confirm 會被擋掉，改用「再按一次確認」
-          var sb = box.querySelector('.fba-send');
-          if(!sb.dataset.armed){
-            sb.dataset.armed = '1'; sb.textContent = '確定寄出？再按一次';
-            msg.style.color = 'var(--warning, #b35c00)'; msg.textContent = '將寄回覆信給 ' + it.email + '，狀態改為「' + st.value + '」。確認無誤請再按一次。';
-            clearTimeout(sb._t); sb._t = setTimeout(function(){ delete sb.dataset.armed; sb.textContent = '寄出回覆並更新狀態'; if(msg.textContent.indexOf('再按一次') >= 0) msg.textContent = ''; }, 8000);
-            return;
-          }
-          clearTimeout(sb._t); delete sb.dataset.armed;
-        }
+        if(send && !box._ok){ askConfirm('寄出回覆給 ' + it.email + '？\n狀態會改為「' + st.value + '」。', function(){ box._ok = true; go(true); }, '寄出'); return; }
+        box._ok = false;
         Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.disabled = true; });
         msg.style.color = 'var(--ink-2)'; msg.textContent = send ? '寄送中…' : '更新中…';
         fbAdminPost({action:'update', row:it.row, id:it.id, status:st.value, note:note.value, sendMail:!!send, reply:reply ? reply.value : ''}).then(function(d){
@@ -1867,6 +1866,23 @@
       var bs = box.querySelector('.fba-send'); if(bs) bs.onclick = function(){ go(true); };
       box.querySelector('.fba-save').onclick = function(){ go(false); };
     });
+  }
+  // 網頁內的確認視窗：網站嵌在協作平台時，瀏覽器的 window.confirm 可能被擋掉（會直接當成「取消」），所以一律用這個
+  function askConfirm(msg, onYes, yesLabel){
+    var m = document.getElementById('askModal');
+    if(!m){ if(window.confirm(msg)) onYes(); return; }
+    document.getElementById('askMsg').textContent = msg;
+    var yes = document.getElementById('askYes');
+    yes.textContent = yesLabel || '確定';
+    var close = function(){ m.style.display = 'none'; document.removeEventListener('keydown', key); };
+    var key = function(e){ if(e.key === 'Escape') close(); };
+    yes.onclick = function(){ close(); onYes(); };
+    document.getElementById('askNo').onclick = close;
+    document.getElementById('askClose').onclick = close;
+    m.onclick = function(e){ if(e.target === m) close(); };
+    document.addEventListener('keydown', key);
+    m.style.display = 'flex';
+    setTimeout(function(){ yes.focus(); }, 30);
   }
   function toast(msg){
     var t = document.getElementById('toast');
@@ -3153,7 +3169,7 @@
     if(btn.id === 'cmEdit'){ if(!authToken()){ needLogin(); return; } commonEditing = true; renderCommonCard(el); return; }
     if(btn.id === 'cmDone'){ commonEditing = false; renderCommonCard(el); return; }
     if(btn.id === 'cmUndo'){ var s = draftUndo.pop(); if(s){ d.data = JSON.parse(s); draftSave(); renderCommonCard(el); } return; }
-    if(btn.id === 'cmConfirm'){ if(!window.confirm('確認後將鎖定，可列印送共同課程委員會；需要修改時按「解除確認」。')) return; d.status = '已送出'; commonEditing = false; draftSave(); renderCommonCard(el); return; }
+    if(btn.id === 'cmConfirm'){ askConfirm('確認後將鎖定，可列印送共同課程委員會；需要修改時按「解除確認」。', function(){ d.status = '已送出'; commonEditing = false; draftSave(); renderCommonCard(el); }); return; }
     if(btn.id === 'cmUnlock'){ d.status = '編輯中'; draftSave(); renderCommonCard(el); return; }
     var act = btn.dataset.cmact, b = d.data.common.blocks[Number(btn.dataset.cmb)];
     if(!act || !b || !commonEditing) return;
@@ -3627,7 +3643,8 @@
     var year = tagYearNow();
     var list = planTrackCodes().map(function(x){ return x.code; }).filter(function(c){ return tagKind(c) === 'pend'; });
     if(!list.length) return;
-    if(!window.confirm('將 ' + list.length + ' 門科目沿用之前的標註，存為 ' + year + ' 學年度「已確認」？之後仍可點科目修改。')) return;
+    if(!adoptAllInherited._ok){ askConfirm('將 ' + list.length + ' 門科目沿用之前的標註，存為 ' + year + ' 學年度「已確認」？之後仍可點科目修改。', function(){ adoptAllInherited._ok = true; adoptAllInherited(); }); return; }
+    adoptAllInherited._ok = false;
     var btn = document.getElementById('adoptAll'); if(btn){ btn.disabled = true; btn.textContent = '沿用中…'; }
     var i = 0;
     (function next(){
@@ -4746,7 +4763,7 @@
       inp.oninput = function(){ (coach.prac[inp.dataset.pk] = coach.prac[inp.dataset.pk] || {})[inp.dataset.pf] = inp.value; renderCoachChecks(info); };
     });
     var oth = document.getElementById('coOther'); if(oth) oth.oninput = function(){ coach.other = this.value; coachSaveSoon(); };
-    var dc = document.getElementById('coDraftClear'); if(dc) dc.onclick = function(){ if(!window.confirm('清除這門課在這台電腦的暫存？清除後無法復原。')) return; var c = coach.code; coachDraftClear(c); sel && (sel.value = c); pick(c); };
+    var dc = document.getElementById('coDraftClear'); if(dc) dc.onclick = function(){ askConfirm('清除這門課在這台電腦的暫存？清除後無法復原。', function(){ var c = coach.code; coachDraftClear(c); sel && (sel.value = c); pick(c); }, '清除'); };
     Array.prototype.forEach.call(document.querySelectorAll('#coachBody [data-cf]'), function(inp){
       var h = function(){ coach.f[inp.dataset.cf] = inp.value; coach.dirty[inp.dataset.cf] = 1; renderCoachChecks(info); };
       inp.oninput = h; inp.onchange = h;
@@ -5654,8 +5671,7 @@
       if(d.status === '已送出'){ d.status = '編輯中'; draftEditing = true; draftSave(); renderDraftCard(); return; }
       var miss = draftDiffs(d.data).filter(function(x){ return !String(x.c.reason || '').trim(); }).length;
       var badL = draftChecks(d.data).filter(function(k){ return k.ok === false; }), bad = badL.length, ttodo = draftTextStatus(d.data, draftTrack()) === 'todo';
-      if(!window.confirm('確認存檔 ' + DRAFT_YEAR + ' 學年度課程計畫表？' + (miss ? '\n・尚有 ' + miss + ' 筆異動未填理由' : '') + (bad ? '\n・學分檢核有 ' + bad + ' 項不符：' + badL.map(function(k){ return '\n　✕ ' + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need)); }).join('') + '\n　（仍可存檔）' : '') + (ttodo ? '\n・畢業條件說明尚未確認（實習學分、院訂、系組訂）' : '') + '\n確認後將鎖定，可匯出列印送系院校課程委員會；需要修改時按「解除確認」。')) return;
-      d.status = '已送出'; draftEditing = false; draftSave(); renderDraftCard();
+      askConfirm('確認存檔 ' + DRAFT_YEAR + ' 學年度課程計畫表？' + (miss ? '\n・尚有 ' + miss + ' 筆異動未填理由' : '') + (bad ? '\n・學分檢核有 ' + bad + ' 項不符：' + badL.map(function(k){ return '\n　✕ ' + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need)); }).join('') + '\n　（仍可存檔）' : '') + (ttodo ? '\n・畢業條件說明尚未確認（實習學分、院訂、系組訂）' : '') + '\n確認後將鎖定，可匯出列印送系院校課程委員會；需要修改時按「解除確認」。', function(){ d.status = '已送出'; draftEditing = false; draftSave(); renderDraftCard(); }, '確認存檔');
     };
     if(locked) return;
     Array.prototype.forEach.call(el.querySelectorAll('[data-rule]'), function(inp){
@@ -6661,7 +6677,7 @@
         if(!authToken()){ needLogin('comp'); return; }
         if(b.dataset.cp === 'confirm'){ it.status = '學系確認'; saveComps(dept); renderCompCard(); return; }
         if(b.dataset.cp === 'sug'){ it.courses = it.courses || []; if(!it.courses.some(function(c){ return c.code === b.dataset.code && c.level === Number(b.dataset.l); })) it.courses.push({code:b.dataset.code, level:Number(b.dataset.l)}); touch(it); renderCompCard(); return; }
-        if(b.dataset.cp === 'del'){ if(!window.confirm('確定刪除「' + (it.name || '未命名能力') + '」？')) return; list.splice(list.indexOf(it), 1); saveComps(dept); renderCompCard(); }
+        if(b.dataset.cp === 'del'){ askConfirm('確定刪除「' + (it.name || '未命名能力') + '」？', function(){ list.splice(list.indexOf(it), 1); saveComps(dept); renderCompCard(); }, '刪除'); }
       };
     });
     Array.prototype.forEach.call(el.querySelectorAll('.cp-ed'), function(box){
@@ -6922,8 +6938,7 @@
       });
       box.querySelector('[data-act="del"]').addEventListener('click', function(e){
         e.stopPropagation();
-        if(!confirmDelJob(job)) return;
-        jobs.splice(jobs.indexOf(job), 1); saveIndustry(); renderIndustryJobs(); renderIndustryGap();
+        confirmDelJob(job, function(){ jobs.splice(jobs.indexOf(job), 1); saveIndustry(); renderIndustryJobs(); renderIndustryGap(); });
       });
       if(!job.open) return;
       box.querySelector('[data-f="title"]').addEventListener('input', function(e){ job.title = e.target.value; saveIndustry(); renderIndustryGap(); });
@@ -7154,8 +7169,8 @@
     return '<div class="ind-sel">' + (must.length ? '<b>必要：</b>' + must.join('；') : '') +
       (must.length && plus.length ? '<br>' : '') + (plus.length ? '<b>加分：</b>' + plus.join('；') : '') + '</div>';
   }
-  function confirmDelJob(job){
-    return window.confirm('確定刪除職缺「' + (job.title || '未命名職缺') + '」？');
+  function confirmDelJob(job, onYes){
+    askConfirm('確定刪除職缺「' + (job.title || '未命名職缺') + '」？', onYes, '刪除');
   }
   // 收合列與總覽表用：每個職缺的簡要狀態
   function jobBrief(job){
