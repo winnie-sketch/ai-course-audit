@@ -308,6 +308,9 @@
   .coach-step{border:1px solid var(--line,#e3e3e3);border-radius:10px;padding:10px 12px;margin-top:10px;}
   .coach-ro{background:var(--soft,#f6f7f9);border-radius:8px;padding:8px 10px;margin-top:6px;font-size:13px;line-height:1.6;}
   .coach-dim{margin-top:6px;} .coach-dimh{font-weight:700;font-size:13px;margin:6px 0 2px;}
+  .co-goal{font-size:12.5px;line-height:1.6;background:var(--surface-raised);border-left:3px solid var(--accent, #b0761f);border-radius:6px;padding:5px 9px;margin:3px 0 5px;}
+  .co-sub{font-size:12px;font-weight:700;color:var(--ink-2);margin:6px 0 2px;} .co-sub span{font-weight:400;color:var(--muted);margin-left:6px;}
+  .coach-pr.co-sg label{font-weight:600;}
   .coach-pr{font-size:13px;margin:2px 0;} .coach-pr label{cursor:pointer;}
   .coach-pin{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px 22px;} .coach-pin input{flex:1 1 140px;min-width:0;font-size:12px;padding:4px 6px;}
   .coach-lab{display:block;font-weight:700;font-size:13px;margin:8px 0 2px;}
@@ -4408,10 +4411,17 @@
   }
   function coachPracList(){
     var L = [];
-    ['A','B','C','D'].forEach(function(dm){ COACH_PRACTICES[dm].forEach(function(txt, i){
-      var p = coach.prac[dm + i]; if(!p || !p.on) return;
-      L.push({dim:dm, text:txt, wk:p.wk || '', task:p.task || '', pct:p.pct || ''});
-    }); });
+    var info = coach.info || null;
+    ['A','B','C','D'].forEach(function(dm){
+      if(info && info.tag) dimSuggests(info.tag, dm).forEach(function(sg){
+        var p = coach.prac['S' + sg.k]; if(!p || !p.on) return;
+        L.push({dim:dm, text:'（本課建議做法）' + sg.text, wk:p.wk || '', task:p.task || '', pct:p.pct || ''});
+      });
+      COACH_PRACTICES[dm].forEach(function(txt, i){
+        var p = coach.prac[dm + i]; if(!p || !p.on) return;
+        L.push({dim:dm, text:txt, wk:p.wk || '', task:p.task || '', pct:p.pct || ''});
+      });
+    });
     return L;
   }
   // 食譜教練 2.0（半 agent）：給目標、讓 AI 在同一段對話裡自己起稿、自評、問老師、再修改；工具（讀資料、存檔、下載）留在系統這端
@@ -4432,6 +4442,7 @@
       '【階段一：教學設計（先做，不要一開始就改寫文字）】',
       'a. 了解課程：讀完下方課程資料。若教師勾選的做法很少或沒有，先問 1–3 個問題，了解這門課的主要內容、既有作業或專題、學生程度。',
       'b. 提出設計：針對每項目標能力，提出 2 個結合課程專業內容、可行、不會大幅增加負擔的 AI 學習活動。每個活動都要寫清楚：學生做什麼（約第幾週）、學生交出什麼、怎麼列入成績評量（評分重點、占幾 %）、為什麼能培養這項能力（對應下方教育部能力描述）。可參考教師勾選做法附的「怎麼教」。',
+      'b-2. 依本課專業改寫：通用做法與「怎麼教」只是示例，不可照抄。每個活動都要用本課領域真實的任務、資料、案例或作品（例如會計課用財報、設計課用作品集），並對準學系寫的具體能力；「本課建議做法」已依本課計畫表提出，優先採用。',
       'c. 請教師選擇或修改，確認會實際執行的活動。教師沒有確認會做的，一律不寫入。',
       '',
       '【階段二：寫進教學計畫表（每一輪都照做）】',
@@ -4580,6 +4591,7 @@
     var list = coachCourses();
     if(coach.code && !list.some(function(c){ return c.code === coach.code; })) coach.code = '';
     var info = coach.code ? coachInfo() : null;
+    coach.info = info;
     if(planSel.track) ensureSylFor(planSel.track);
     var h = '<div class="coach-step"><b>① 選課程</b>' +
       '<div class="chef-btns"><select id="coSel" style="min-width:240px;"><option value="">— 選擇 ' + EVAL.label + ' 課程（' + list.length + ' 門）—</option>' +
@@ -4616,7 +4628,16 @@
       '</div></div>';
     h += '<div class="coach-step"><b>③ 先設計怎麼教：選這門課要帶學生做的 AI 學習活動</b><div class="hint" style="margin:2px 0 6px;">重點不是在計畫表裡提到 AI，而是<b>學生真的在活動、作業或評量中練到這項能力</b>。每項活動都附「怎麼教」：學生做什麼、交出什麼、怎麼列入成績評量（評分重點、占幾 %）。選你真的會做的；不確定怎麼做，可以先不勾，④ 的AI 同事會先陪你設計，再寫進教學計畫表。學系期待較高的能力排在前面。</div>' +
       ['A','B','C','D'].slice().sort(function(a, b){ return ((info.dims && info.dims[b]) || 0) - ((info.dims && info.dims[a]) || 0); }).map(function(dm){
-        return '<div class="coach-dim"><div class="coach-dimh">' + dm + ' ' + DIM_NAME[dm] + (info.dims && info.dims[dm] ? '<span class="co-lv">學系期待：' + LEVEL_PLAIN[info.dims[dm]] + '</span>' : '') + '</div>' +
+        var who = info.common ? '共同課程委員會' : '學系', st = info.tag ? dimStmts(info.tag, dm) : [], sgs = info.tag ? dimSuggests(info.tag, dm) : [];
+        var pin = function(k, p){ return p.on ? '<div class="coach-pin"><input data-pk="' + k + '" data-pf="wk" placeholder="週次，如 5–6" value="' + escapeHtml(p.wk || '') + '">' +
+                '<input data-pk="' + k + '" data-pf="task" placeholder="搭配的作業或評量，如 作業二" value="' + escapeHtml(p.task || '') + '">' +
+                '<input data-pk="' + k + '" data-pf="pct" placeholder="占分，如 10%" value="' + escapeHtml(p.pct || '') + '"></div>' : ''; };
+        return '<div class="coach-dim"><div class="coach-dimh">' + dm + ' ' + DIM_NAME[dm] + (info.dims && info.dims[dm] ? '<span class="co-lv">' + who + '期待：' + LEVEL_PLAIN[info.dims[dm]] + '</span>' : '') + '</div>' +
+          (st.length ? '<div class="co-goal">🎯 <b>' + who + '希望學生能做到：</b>' + st.map(escapeHtml).join('；') + '</div>' : '') +
+          (sgs.length ? '<div class="co-sub">本課建議做法<span>課程標註助手讀本課教學計畫表後提出，最貼近本課專業</span></div>' +
+            sgs.map(function(sg){ var k = 'S' + sg.k, p = coach.prac[k] || {};
+              return '<div class="coach-pr co-sg"><label><input type="checkbox" data-pk="' + k + '"' + (p.on ? ' checked' : '') + '> ' + escapeHtml(sg.text) + '</label>' + pin(k, p) + '</div>'; }).join('') : '') +
+          '<div class="co-sub">' + (sgs.length ? '其他' : '') + '通用做法<span>示例，請依本課專業調整；④ 的 AI 同事會陪你改成本課版本</span></div>' +
           COACH_PRACTICES[dm].map(function(txt, i){ var k = dm + i, p = coach.prac[k] || {};
             return '<div class="coach-pr"><label><input type="checkbox" data-pk="' + k + '"' + (p.on ? ' checked' : '') + '> ' + escapeHtml(txt) + '</label>' +
               (COACH_HOW[k] ? '<details class="co-how"><summary>怎麼教？</summary>' + escapeHtml(COACH_HOW[k]) + '</details>' : '') +
@@ -4711,6 +4732,12 @@
     D:'與 AI 合作時，學生仍提出自己的判斷與創意，並與人溝通合作。'
   };
   var LEVEL_PLAIN = {1:'課堂中簡單提到', 2:'少數單元會涉及', 3:'至少一項教學活動、作業或評量會用到', 4:'多數教學活動與評量會用到', 5:'這門課的核心目標'};
+  // 課程標註助手讀本課計畫表後留下的建議教法（佐證說明以【大綱未寫・建議】開頭者），依面向列出
+  function dimSuggests(tag, dm){
+    var ev = (tag && tag.evidence) || {};
+    return Object.keys(ev).sort().filter(function(k){ return k.charAt(0) === dm && /【大綱未寫/.test(String(ev[k] || '')); })
+      .map(function(k){ return {k:k, text:String(ev[k]).replace(/^【大綱未寫・建議】/, '').trim()}; }).filter(function(x){ return x.text; });
+  }
   function dimStmts(tag, dm){
     var st = (tag && tag.stmt) || {};
     return Object.keys(st).filter(function(k){ return k.charAt(0) === dm && String(st[k] || '').trim(); }).map(function(k){ return String(st[k]).trim(); });
@@ -4730,8 +4757,7 @@
       return '<div class="co-exp"><div><b>' + DIM_NAME[dm] + '</b><span class="co-lv">' + LEVEL_PLAIN[info.dims[dm]] + '</span></div>' +
         '<div class="hint" style="margin:0;">' + DIM_PLAIN[dm] + '</div>' +
         (st.length ? '<div style="margin-top:2px;">學系寫的具體能力：' + st.map(escapeHtml).join('；') + '</div>' : '') +
-        (function(){ var ev = info.tag.evidence || {}, sg = Object.keys(ev).filter(function(k){ return k.charAt(0) === dm && /【大綱未寫/.test(String(ev[k] || '')); });
-          return sg.length ? '<div style="margin-top:2px;color:#9a5b00;">目前教學計畫表還沒寫到，課程標註助手建議的教法：' + sg.map(function(k){ return escapeHtml(String(ev[k]).replace(/^【大綱未寫・建議】/, '')); }).join('；') + '</div>' : ''; })() + '</div>';
+        (dimSuggests(info.tag, dm).length ? '<div style="margin-top:2px;color:#9a5b00;">目前教學計畫表還沒寫到；課程標註助手的建議做法列在 ③。</div>' : '') + '</div>';
     }).join('') + '<div class="hint" style="margin:4px 0 0;">「至少一項教學活動、作業或評量會用到」以上的能力，請在授課方式與成績評定寫清楚學生實際怎麼做。</div>';
   }
   function coachAgentResultHtml(info){
