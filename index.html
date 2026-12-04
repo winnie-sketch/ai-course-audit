@@ -340,6 +340,16 @@
   .dr-rgrid label{font-size:11.5px;color:var(--ink-2);display:flex;flex-direction:column;gap:2px;}
   .dr-rgrid input{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;width:100%;box-sizing:border-box;background:var(--surface);color:var(--ink);}
   .dr-was{color:#a06600;font-size:10.5px;}
+  .dr-calc{color:var(--ink-2);font-size:10.5px;}
+  .dr-texts{margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:8px 12px;background:var(--surface-raised,var(--grid));}
+  .dr-texts > summary{cursor:pointer;font-size:13px;}
+  .dr-trow{margin:8px 0;}
+  .dr-tlab{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:3px;}
+  .dr-tmod{display:inline-block;font-size:11px;padding:0 6px;border-radius:6px;background:var(--warning-bg);color:#a06600;font-weight:700;}
+  .dr-tlock{display:inline-block;font-size:11px;padding:0 6px;border-radius:6px;background:var(--grid);color:var(--muted);font-weight:400;}
+  .dr-tta{width:100%;box-sizing:border-box;font:inherit;font-size:12.5px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);resize:vertical;}
+  .dr-tro{font-size:12.5px;color:var(--ink-2);line-height:1.6;white-space:normal;}
+  .dr-tbase{font-size:12px;color:var(--muted);margin-top:3px;} .dr-tbase summary{cursor:pointer;}
   .dr-checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
   .dr-ck{font-size:11.5px;padding:3px 9px;border-radius:99px;font-weight:700;}
   .dr-ck.ok{background:var(--good-bg);color:var(--good);} .dr-ck.bad{background:var(--critical-bg);color:var(--critical);} .dr-ck.na{background:var(--grid);color:var(--ink-2);}
@@ -1509,7 +1519,7 @@
     '#courseDetailCard .option-card', '#courseDetailCard .level-btn', '#courseDetailCard textarea', '#courseDetailCard input', '#courseDetailCard select',
     '#saveDraftBtn', '#markDoneBtn', '#tsPasteToggle', '#tsApply', '#tsZero', '#tsRevApply', '#tsRevToggle', '#nuSave', '#nuNew', '#nuWhy', '#tsPasteTa', '#dcSylEditBtn', '#dcSylSave', '#chefPasteToggle', '#chefApply', '#mdPasteToggle', '#mdApply', '#mdPasteTa', '#cpAdd', '#compCard [data-cp="edit"]', '#compCard [data-cp="confirm"]', '#compCard [data-cp="del"]',
     '#compCard .cp-ed input', '#compCard .cp-ed textarea', '#compCard .cp-ed select',
-    '#draftCard .dr-card', '#draftCard .dr-add', '#draftCard button', '#draftCard input', '#draftCard select', '#adoptAll', '.a3-btn'].join(',');
+    '#draftCard .dr-card', '#draftCard .dr-add', '#draftCard button', '#draftCard input', '#draftCard select', '#draftCard textarea', '#adoptAll', '.a3-btn'].join(',');
   function editGate(e){
     var t = e.target;
     if(!t || !t.closest || !t.closest(EDIT_SEL) || t.closest('input[type=search]') || t.closest('[data-view]') || t.closest('[data-fb]')) return;
@@ -5267,6 +5277,27 @@
   var DR_CATS = ['校必', '院必', '系必', '系選'];
   var DR_REQ = {'校必':1, '院必':1, '系必':1};
   var DR_RULES = [['total','畢業總學分'], ['school','校訂必修'], ['interest','興趣自選'], ['college','院訂必修'], ['dept','系訂必修'], ['group','學籍分組必修'], ['elective','選修學分'], ['profMin','本系專業選修最低']];
+  // 畢業條件說明：實習、院訂、系組訂由學系編輯；共同課程、校訂由教務處／共同課程委員會統一維護（學系唯讀）
+  var DR_TEXTS = [['intern','實習學分說明',true], ['common','共同課程畢業條件說明',false], ['college','院訂畢業條件說明',true], ['deptc','系組訂畢業條件或其他條件說明',true], ['school','校訂畢業條件說明',false]];
+  function draftBaseTexts(track){
+    var r = (PLAN_DATA.rules || []).filter(function(x){ return x['系所'] === track && x['入學學年度'] === DRAFT_BASE; })[0] || {}, o = {};
+    DR_TEXTS.forEach(function(t){ o[t[0]] = String(r[t[1]] || '').trim(); });
+    return o;
+  }
+  function draftText(data, track, k){
+    var t = DR_TEXTS.filter(function(x){ return x[0] === k; })[0], base = draftBaseTexts(track)[k];
+    if(t && t[2] && data && data.texts && data.texts[k] != null) return String(data.texts[k]);
+    return base;
+  }
+  function draftTextChanges(data, track){
+    var base = draftBaseTexts(track);
+    return DR_TEXTS.filter(function(t){ return t[2] && data && data.texts && data.texts[t[0]] != null && String(data.texts[t[0]]).trim() !== base[t[0]]; });
+  }
+  function draftElectiveCalc(r){
+    var n = function(v){ return v === '' || v == null ? null : Number(v); };
+    if(n(r.total) == null) return null;
+    return n(r.total) - ['school','interest','college','dept','group'].reduce(function(a, k){ return a + (n(r[k]) || 0); }, 0);
+  }
   function draftTrack(){ var t = planTracks(); return t.indexOf(planSel.track) >= 0 ? planSel.track : (t[0] || ''); }
   function draftKey(track){ return DRAFT_YEAR + '||' + (track || draftTrack()); }
   function draftOf(track){ return DRAFTS[draftKey(track)]; }
@@ -5440,11 +5471,25 @@
     // 學分規範與檢核
     html += '<div class="dr-rules"><div class="dr-rh">' + (isBase ? DRAFT_BASE + ' 學年度學分規範' : DRAFT_YEAR + ' 學年度學分規範（預設沿用 ' + DRAFT_BASE + '）') + '</div><div class="dr-rgrid">' +
       DR_RULES.map(function(x){ var bv = (data.baseRules || {})[x[0]], v = data.rules[x[0]];
+        var calc = x[0] === 'elective' ? draftElectiveCalc(data.rules) : null;
         return '<label>' + x[1] + '<input type="number" min="0" data-rule="' + x[0] + '" value="' + (v === '' || v == null ? '' : v) + '"' + (ro ? ' disabled' : '') + '>' +
-          (String(bv) !== String(v) ? '<small class="dr-was">' + DRAFT_BASE + '：' + (bv === '' ? '—' : bv) + '</small>' : '') + '</label>'; }).join('') + '</div>' +
+          (String(bv) !== String(v) ? '<small class="dr-was">' + DRAFT_BASE + '：' + (bv === '' ? '—' : bv) + '</small>' : '') +
+          (calc != null && String(calc) !== String(v) ? '<small class="dr-calc">試算 ' + calc + (ro ? '' : ' <button type="button" class="fb-link" id="drElecApply">帶入</button>') + '</small>' : '') + '</label>'; }).join('') + '</div>' +
       '<div class="dr-checks">' + checks.map(function(k){
         return '<span class="dr-ck ' + (k.ok === null ? 'na' : (k.ok ? 'ok' : 'bad')) + '">' + (k.ok === null ? '' : (k.ok ? '✓ ' : '✕ ')) + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need)) + '</span>';
       }).join('') + (checks.some(function(k){ return k.ok === false; }) ? '<span class="hint" style="margin:0;">檢核不符仍可存檔；規範或檢核有疑問可 <button type="button" class="fb-link" data-fb="操作問題" data-fb-text="學分檢核有疑問：">問註課組</button></span>' : '') + '</div></div>';
+    // 畢業條件說明（匯出第 2 頁）
+    var chg = draftTextChanges(data, track), bt = draftBaseTexts(track);
+    html += '<details class="dr-texts"' + (chg.length ? ' open' : '') + '><summary><b>畢業條件說明</b>（匯出 Excel 第 2 頁）' + (chg.length ? '　<span class="dr-tmod">已修改 ' + chg.length + ' 段</span>' : '') + '</summary>' +
+      '<div class="hint" style="margin:4px 0 8px;">實習學分、院訂、系組訂說明可由學系修改（預設帶入 ' + DRAFT_BASE + ' 學年度）；共同課程與校訂畢業條件由教務處、共同課程委員會統一維護。</div>' +
+      DR_TEXTS.map(function(t){
+        var val = draftText(data, track, t[0]), mod = t[2] && val.trim() !== bt[t[0]];
+        if(!t[2]) return '<div class="dr-trow"><div class="dr-tlab">' + t[1] + ' <span class="dr-tlock">統一維護</span></div><div class="dr-tro">' + (escapeHtml(val) || '—').replace(/\n/g, '<br>') + '</div></div>';
+        return '<div class="dr-trow"><div class="dr-tlab">' + t[1] + (mod ? ' <span class="dr-tmod">已修改</span>' : '') + '</div>' +
+          (ro ? '<div class="dr-tro">' + (escapeHtml(val) || '—').replace(/\n/g, '<br>') + '</div>'
+              : '<textarea class="dr-tta" data-text="' + t[0] + '" rows="3">' + escapeHtml(val) + '</textarea>') +
+          (mod ? '<details class="dr-tbase"><summary>' + DRAFT_BASE + ' 學年度原文' + (ro ? '' : '　<button type="button" class="fb-link" data-trestore="' + t[0] + '">還原 ' + DRAFT_BASE + '</button>') + '</summary><div>' + (escapeHtml(bt[t[0]]) || '—').replace(/\n/g, '<br>') + '</div></details>' : '') + '</div>';
+      }).join('') + '</details>';
     // 四年格狀表
     if(!ro) html += '<div class="hint" style="margin:10px 0 6px;">拖拉卡片可調整<b>類別</b>（拖到另一列，例如系必 → 系選 ＝ 必修改選修）或<b>年級學期</b>（拖到另一欄）；點卡片可改名稱、學分、刪除；每格右下「＋」可新增科目。</div>';
     html += '<div class="table-wrap" style="max-height:none;"><table class="dr-grid"><thead><tr><th class="dr-cat">類別</th>' +
@@ -5511,6 +5556,17 @@
     if(locked) return;
     Array.prototype.forEach.call(el.querySelectorAll('[data-rule]'), function(inp){
       inp.addEventListener('change', function(){ var d = draftOf(); draftSnapshot(); d.data.rules[inp.dataset.rule] = inp.value === '' ? '' : Number(inp.value); draftSave(); renderDraftCard(); });
+    });
+    var ea = document.getElementById('drElecApply');
+    if(ea) ea.onclick = function(ev){ ev.preventDefault(); var d = draftOf(); var c = draftElectiveCalc(d.data.rules); if(c == null) return; draftSnapshot(); d.data.rules.elective = c; draftSave(); renderDraftCard(); };
+    Array.prototype.forEach.call(el.querySelectorAll('.dr-tta'), function(ta){
+      var pre = null;
+      ta.addEventListener('focus', function(){ var d = draftOf(); pre = d && d.data ? JSON.stringify(d.data) : null; });
+      ta.addEventListener('input', function(){ var d = draftOf(); if(!d || !d.data) return; d.data.texts = d.data.texts || {}; d.data.texts[ta.dataset.text] = ta.value; draftSave(); });
+      ta.addEventListener('change', function(){ if(pre){ draftUndo.push(pre); pre = null; var u = document.getElementById('drUndo'); if(u) u.disabled = false; } renderDraftCard(); });
+    });
+    Array.prototype.forEach.call(el.querySelectorAll('[data-trestore]'), function(b){
+      b.onclick = function(ev){ ev.preventDefault(); var d = draftOf(); if(!d || !d.data || !d.data.texts) return; draftSnapshot(); delete d.data.texts[b.dataset.trestore]; draftSave(); renderDraftCard(); };
     });
     Array.prototype.forEach.call(el.querySelectorAll('.dr-reason'), function(inp){
       var pre = null;
@@ -5709,8 +5765,7 @@
     var ruleTxt = '(1) 畢業總學分最低：' + v('total') + '學分\n(2) 校訂必修：' + v('school') + '學分 , 興趣自選最低：' + v('interest') + '學分\n(3) 院訂必修：' + v('college') + '學分\n(4) 系訂必修：' +
       v('dept') + '學分\n(5) 學籍分組必修：' + v('group') + '學分\n(6) 選修學分數：' + v('elective') + '學分(本系專業選修最低：' + v('profMin') + '學分)';
     var bRule = (PLAN_DATA.rules || []).filter(function(r){ return r['系所'] === track && r['入學學年度'] === DRAFT_BASE; })[0] || {};
-    var items = [['學分數規範', ruleTxt], ['實習學分說明', bRule['實習學分說明']], ['共同課程畢業條件說明', bRule['共同課程畢業條件說明']],
-      ['院訂畢業條件說明', bRule['院訂畢業條件說明']], ['系組訂畢業條件或其他條件說明', bRule['系組訂畢業條件或其他條件說明']], ['校訂畢業條件說明', bRule['校訂畢業條件說明']]];
+    var items = [['學分數規範', ruleTxt]].concat(DR_TEXTS.map(function(t){ return [t[1], draftText(data, track, t[0])]; }));
     items.forEach(function(it, i){
       var rr = 4 + i, a = ws2.getCell(rr, 1), b = ws2.getCell(rr, 2), txt = String(it[1] || '').trim();
       a.value = it[0]; b.value = txt;
@@ -5722,7 +5777,8 @@
     var nr = 4 + items.length + 1;
     ws2.mergeCells(nr, 1, nr, 2);
     var nt = ws2.getCell(nr, 1);
-    nt.value = '註：學分數規範依 ' + DRAFT_YEAR + ' 學年度草稿；其餘說明文字沿用 ' + DRAFT_BASE + ' 學年度課程計畫表，如有修訂請於系院校課程委員會中提出。';
+    var tchg = draftTextChanges(data, track);
+    nt.value = '註：學分數規範依 ' + DRAFT_YEAR + ' 學年度草稿；實習學分、院訂、系組訂說明' + (tchg.length ? '依學系修訂（' + tchg.map(function(t){ return t[1]; }).join('、') + '），未修訂者' : '') + '沿用 ' + DRAFT_BASE + ' 學年度；共同課程與校訂畢業條件由教務處、共同課程委員會統一維護。';
     nt.font = F(8); nt.alignment = {wrapText:true};
 
     // 第 3 頁：課程調整對照表（依教務處「附件一_實踐大學各學系課程調整對照表」格式）
@@ -5800,6 +5856,10 @@
     var ckAll = draftChecks(data), ckBad = ckAll.filter(function(k){ return k.ok === false; }).length;
     ws3.getCell(after + 1, 1).value = '學分檢核' + (ckBad ? '（' + ckBad + ' 項不符）' : '') + '：' + ckAll.map(function(k){ return (k.ok === null ? '' : (k.ok ? '✓' : '✕')) + (k.text || (k.label + ' 計畫表 ' + k.have + '／規範 ' + k.need)); }).join('；');
     ws3.getCell(after + 1, 1).font = ckBad ? Object.assign(F3(), {bold:true, color:{argb:'FFC00000'}}) : F3(); ws3.getCell(after + 1, 1).alignment = {wrapText:true}; ws3.getRow(after + 1).height = 40;
+    var tch3 = draftTextChanges(data, track);
+    ws3.mergeCells(after + 2, 1, after + 2, MC);
+    ws3.getCell(after + 2, 1).value = '畢業條件說明異動：' + (tch3.length ? tch3.map(function(t){ return t[1]; }).join('、') + '（修訂內容見第 2 頁）' : '無');
+    ws3.getCell(after + 2, 1).font = F3(); ws3.getCell(after + 2, 1).alignment = {wrapText:true}; ws3.getRow(after + 2).height = 22;
 
     return wb.xlsx.writeBuffer().then(function(buf){
       var a = document.createElement('a'), url = URL.createObjectURL(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
@@ -6073,12 +6133,13 @@
     T.order.forEach(function(c){
       if(pvCol && c !== pvCol) return;
       Object.keys(T.tree[c].depts).sort().forEach(function(d){
-        var tr = T.tree[c].depts[d], ds = '未建立', dk = 'none', ck = [];
+        var tr = T.tree[c].depts[d], ds = '未建立', dk = 'none', ck = [], tx = [];
         tr.forEach(function(t){
           var off = PLAN_DATA.rows.some(function(r){ return r['系所'] === t && r['入學學年度'] === DRAFT_YEAR; }), x = DRAFTS[DRAFT_YEAR + '||' + t];
           if(off){ ds = '正式計畫表'; dk = 'ok'; return; }
           if(!x){ pend++; loadDraft(t); if(dk === 'none'){ ds = '讀取中…'; dk = 'wait'; } return; }
           if(x.data) draftChecks(x.data).forEach(function(k){ if(k.ok === false) ck.push((tr.length > 1 ? t + '：' : '') + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need))); });
+          if(x.data) draftTextChanges(x.data, t).forEach(function(c){ tx.push((tr.length > 1 ? t + '：' : '') + c[1]); });
           if(x.data){ if(x.status === '已送出'){ if(dk !== 'ok'){ ds = '已確認'; dk = 'ok'; } } else if(dk !== 'ok'){ ds = '編輯中'; dk = 'ele'; } }
         });
         var s16 = hmWithYear(DRAFT_YEAR, function(){ return hmStats(tr); }), s15 = hmWithYear(DRAFT_BASE, function(){ return hmStats(tr); });
@@ -6086,7 +6147,7 @@
         var jobs = null; [DRAFT_BASE, DRAFT_YEAR].some(function(y){ var x = industryState[y + '||' + d]; if(x){ jobs = x; return x.length > 0; } return false; });
         if(!jobs){ pend++; loadIndustryFromCloud(DRAFT_BASE, d); }
         var nc = cp ? cp.filter(function(a){ return a && a.name; }).length : null, nj = jobs ? jobs.filter(function(j){ return j.title; }).length : null;
-        rows.push({col:c, dept:d, ds:ds, dk:dk, ck:ck, s16:s16, s15:s15, nc:nc, nj:nj, map:(dk === 'ok' || dk === 'ele') && nc > 0});
+        rows.push({col:c, dept:d, ds:ds, dk:dk, ck:ck, tx:tx, s16:s16, s15:s15, nc:nc, nj:nj, map:(dk === 'ok' || dk === 'ele') && nc > 0});
       });
     });
     var cnt = function(f){ return rows.filter(f).length; };
@@ -6104,7 +6165,8 @@
         var p16 = pct(r.s16);
         return '<tr><td>' + escapeHtml(r.col) + '</td><th>' + escapeHtml(r.dept) + '</th>' +
           '<td><span class="cv-pill ' + (r.dk === 'ok' ? 'cv-ok' : r.dk === 'ele' ? 'cv-ele' : r.dk === 'none' ? 'cv-none' : '') + '">' + r.ds + '</span>' +
-            (r.ck.length ? '<div class="pv-ck" style="margin-top:4px;color:var(--critical);font-size:12px;font-weight:700;line-height:1.5;">✕ 學分檢核 ' + r.ck.length + ' 項不符' + r.ck.map(function(x){ return '<div style="font-weight:400;">' + escapeHtml(x) + '</div>'; }).join('') + '</div>' : '') + '</td>' +
+            (r.ck.length ? '<div class="pv-ck" style="margin-top:4px;color:var(--critical);font-size:12px;font-weight:700;line-height:1.5;">✕ 學分檢核 ' + r.ck.length + ' 項不符' + r.ck.map(function(x){ return '<div style="font-weight:400;">' + escapeHtml(x) + '</div>'; }).join('') + '</div>' : '') +
+            (r.tx.length ? '<div style="margin-top:4px;color:var(--ink-2);font-size:12px;line-height:1.5;">📝 修改畢業條件說明：' + escapeHtml(r.tx.join('、')) + '</div>' : '') + '</td>' +
           '<td><div class="pv-prog"><i><u style="width:' + p16 + '%"></u></i><span>' + r.s16.tagged + '／' + r.s16.total + '</span></div></td>' +
           '<td class="pv-sm">' + r.s15.tagged + '／' + r.s15.total + '</td>' +
           '<td>' + (r.nj === null || r.nc === null ? '<span class="hint" style="margin:0;">讀取中…</span>' : '職業 ' + r.nj + '・能力 ' + r.nc + (r.map ? ' <span class="cv-pill cv-ok">可產生</span>' : '')) + '</td></tr>';
