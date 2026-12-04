@@ -4882,7 +4882,18 @@
     if(!el) return;
     if(!currentDept || !isPlanMode() || !planSel.track){ el.innerHTML = '<div class="hint">請先選擇系所。</div>'; return; }
     var track = planSel.track, nd = nutriData(track);
-    if(!nd){ el.innerHTML = '<div class="hint">' + DRAFT_YEAR + ' 草稿讀取中，或尚未建立草稿。</div>'; loadDraft(track); return; }
+    if(!nd){
+      var dk = DRAFTS[draftKey(track)];
+      if(isCommonDept(track)){ el.innerHTML = '<div class="hint">共同課程沒有四年課程計畫表，不適用缺口檢查與概要修訂。</div>'; return; }
+      if(!dk){ el.innerHTML = '<div class="hint">' + DRAFT_YEAR + ' 草稿讀取中…</div>'; loadDraft(track); return; }
+      if(dk.error){
+        el.innerHTML = '<div class="hint" style="color:var(--critical);">' + DRAFT_YEAR + ' 草稿讀取失敗。<button type="button" class="btn" id="nuRetry" data-view="1" style="width:auto;padding:2px 10px;margin-left:6px;">重新讀取</button></div>';
+        document.getElementById('nuRetry').onclick = function(){ delete DRAFTS[draftKey(track)]; loadDraft(track); renderNutri(); };
+        return;
+      }
+      el.innerHTML = '<div class="hint">這個學系還沒有建立 ' + DRAFT_YEAR + ' 草稿。請先到「課程架構調整」建立並存檔，再回來做缺口檢查與概要修訂。</div>';
+      return;
+    }
     var h = agentCardHtml('nutri') + '<div class="hint" style="margin:6px 0 6px;">依目前 ' + DRAFT_YEAR + ' 草稿（不含校訂必修）與學系的科目標註計算：每格是標到 3 級以上的課程數。<b>AI 能力缺口檢查助手只指出缺口，不幫學系挑課。</b></div>' +
       '<div class="table-wrap" style="max-height:none;"><table class="ts-tbl nu-tbl"><thead><tr><th>能力</th>' + [1,2,3,4].map(function(g){ return '<th>' + g + ' 年級</th>'; }).join('') + '</tr></thead><tbody>' +
       ['A','B','C','D'].map(function(dm){ return '<tr><td><b>' + dm + '</b> ' + DIM_NAME[dm] + '</td>' + [1,2,3,4].map(function(g){ var c = nd.grid[dm][g], n = c.req.length + c.ele.length;
