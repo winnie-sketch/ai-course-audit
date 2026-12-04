@@ -1846,7 +1846,16 @@
       var go = function(send){
         if(send && reply && reply.value.indexOf('（請在這裡說明處理結果）') >= 0){ msg.style.color = 'var(--critical)'; msg.textContent = '請先在回覆信裡填寫處理情形。'; return; }
         if(send && st.value === '待處理') st.value = '已回覆';
-        if(send && !window.confirm('寄出回覆給 ' + it.email + '？')) return;
+        if(send){   // 嵌在協作平台時 window.confirm 會被擋掉，改用「再按一次確認」
+          var sb = box.querySelector('.fba-send');
+          if(!sb.dataset.armed){
+            sb.dataset.armed = '1'; sb.textContent = '確定寄出？再按一次';
+            msg.style.color = 'var(--warning, #b35c00)'; msg.textContent = '將寄回覆信給 ' + it.email + '，狀態改為「' + st.value + '」。確認無誤請再按一次。';
+            clearTimeout(sb._t); sb._t = setTimeout(function(){ delete sb.dataset.armed; sb.textContent = '寄出回覆並更新狀態'; if(msg.textContent.indexOf('再按一次') >= 0) msg.textContent = ''; }, 8000);
+            return;
+          }
+          clearTimeout(sb._t); delete sb.dataset.armed;
+        }
         Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.disabled = true; });
         msg.style.color = 'var(--ink-2)'; msg.textContent = send ? '寄送中…' : '更新中…';
         fbAdminPost({action:'update', row:it.row, id:it.id, status:st.value, note:note.value, sendMail:!!send, reply:reply ? reply.value : ''}).then(function(d){
