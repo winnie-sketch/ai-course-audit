@@ -561,6 +561,18 @@
   html.view-mode .fb-top{width:auto;margin:0;}
   .hm-fb{margin-left:auto;flex:0 0 auto;border:1px solid var(--border);background:var(--surface-raised);color:var(--accent);border-radius:8px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
   .hm-fb:hover{border-color:var(--accent);}
+  .fba-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 10px;font-size:13px;}
+  .fba-item{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface-raised);}
+  .fba-item.done{opacity:.75;}
+  .fba-meta{font-size:12px;color:var(--ink-2);line-height:1.6;}
+  .fba-kind{display:inline-block;padding:0 6px;border-radius:6px;background:var(--grid);font-weight:700;}
+  .fba-text{font-size:14px;color:var(--ink);margin:6px 0;line-height:1.6;}
+  .fba-grid{display:grid;grid-template-columns:140px 1fr;gap:10px;margin-top:6px;}
+  .fba-grid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-2);}
+  .fba-grid select, .fba-grid textarea, .fba-reply{font:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);box-sizing:border-box;width:100%;}
+  .fba-rp{margin-top:6px;font-size:12.5px;} .fba-rp summary{cursor:pointer;color:var(--ink-2);}
+  .fba-btns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;}
+  .fba-msg{font-size:12.5px;font-weight:700;}
   .nt-head{margin:12px 0 8px;font-size:13px;color:var(--ink-2);}
   .nt-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;}
   .nt-card{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-raised);font-size:13px;}
@@ -843,7 +855,7 @@
     </section>
     <div class="pv-bar" id="pvBar"></div>
     <div id="stepBanner"></div>
-    <section id="progView"><div class="topbar pv-top"><div><div class="eyebrow">進度總覽</div><h2 id="pvTitle">全校</h2></div></div><div class="pv-in" id="pvBody"><div class="hint">資料讀取中…</div></div></section>
+    <section id="progView"><div class="topbar pv-top"><div><div class="eyebrow">進度總覽</div><h2 id="pvTitle">全校</h2></div></div><div class="pv-in" id="pvBody"><div class="hint">資料讀取中…</div></div><div class="pv-in" id="fbAdmin" style="display:none;padding-top:0;"></div></section>
     <div class="topbar">
       <div>
         <div class="eyebrow">系所課程盤點</div>
@@ -1381,7 +1393,7 @@
     if(!tok || !WEBAPP_URL){ PERM = null; renderAuthBox(); updateReadOnlyBar(); return; }
     fetch(WEBAPP_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({type:'perm', auth:tok}), credentials:'omit'})
       .then(function(r){ return r.text(); })
-      .then(function(t){ var d = JSON.parse(t); PERM = (d && d.ok) ? d : null; renderAuthBox(); updateReadOnlyBar(); })
+      .then(function(t){ var d = JSON.parse(t); PERM = (d && d.ok) ? d : null; renderAuthBox(); updateReadOnlyBar(); if(typeof fbAdminInit === 'function') fbAdminInit(); })
       .catch(function(){});
   }
   function editDeptNow(){ return currentDept || (planSel && planSel.track) || ''; }
@@ -1776,6 +1788,77 @@
     if(t.closest('#fbSend')) sendFeedback();
   });
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeFeedback(); });
+  /* ---------- 意見回饋管理（進度總覽；限教務處管理者）：列出問註課組的意見，一鍵寄回覆並結案 ---------- */
+  var FBA = {items:null, all:false, loading:false, err:''};
+  function fbAdminPost(body){
+    body.type = 'fbadmin'; body.auth = authToken();
+    return fetch(WEBAPP_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body), credentials:'omit'})
+      .then(function(r){ return r.text(); }).then(function(t){ return JSON.parse(t); });
+  }
+  function fbAdminInit(){
+    var el = document.getElementById('fbAdmin');
+    if(!el) return;
+    if(VIEW !== 'dash' || !PERM || !PERM.admin){ el.style.display = 'none'; return; }
+    el.style.display = '';
+    if(FBA.items === null && !FBA.loading) fbAdminLoad(); else fbAdminRender();
+  }
+  function fbAdminLoad(){
+    FBA.loading = true; FBA.err = ''; fbAdminRender();
+    fbAdminPost({action:'list'}).then(function(d){ FBA.loading = false; if(d && d.ok){ FBA.items = d.items || []; } else { FBA.err = (d && d.error) || '讀取失敗'; FBA.items = FBA.items || []; } fbAdminRender(); })
+      .catch(function(){ FBA.loading = false; FBA.err = '讀取失敗，請稍後再試'; FBA.items = FBA.items || []; fbAdminRender(); });
+  }
+  function fbReplyDraft(it){
+    var who = it.dept ? it.dept + ' ' : '';
+    return who + '您好：\n\n感謝您透過「問註課組」反映（編號 ' + it.id + '）。\n\n【您反映的內容】\n' + it.text + '\n\n【處理情形】\n' + (it.note || '（請在這裡說明處理結果）') +
+      '\n\n若畫面尚未更新，請按 Ctrl＋F5 重新整理。如有其他問題，歡迎再透過網站上方「💬 問註課組」反映。\n\n教務處 註冊課務一組 敬上';
+  }
+  function fbAdminRender(){
+    var el = document.getElementById('fbAdmin'); if(!el || el.style.display === 'none') return;
+    var items = FBA.items || [], open = items.filter(function(x){ return x.status === '待處理' || x.status === '處理中'; });
+    var list = FBA.all ? items : open;
+    var h = '<div class="card"><div class="card-head"><h3>💬 意見回饋管理</h3><span class="hint" style="margin:0;">待處理／處理中 <b>' + open.length + '</b> 則・共 ' + items.length + ' 則</span></div>' +
+      '<div class="fba-bar"><label><input type="checkbox" id="fbaAll"' + (FBA.all ? ' checked' : '') + '> 顯示已結案</label><button type="button" class="btn" id="fbaReload" style="width:auto;padding:3px 10px;">重新整理</button>' +
+      '<span class="hint" style="margin:0;">只有教務處管理者看得到這一區。寄出的回覆信會用「教務處註冊課務一組」名義，副本寄給您。</span></div>';
+    if(FBA.loading) h += '<div class="hint">讀取中…</div>';
+    if(FBA.err) h += '<div class="hint" style="color:var(--critical);">' + escapeHtml(FBA.err) + '</div>';
+    if(!FBA.loading && !list.length) h += '<div class="hint">' + (FBA.all ? '目前沒有意見。' : '目前沒有待處理的意見。') + '</div>';
+    h += list.map(function(it){
+      var i = items.indexOf(it), closed = !(it.status === '待處理' || it.status === '處理中');
+      return '<div class="fba-item' + (closed ? ' done' : '') + '" data-fbi="' + i + '">' +
+        '<div class="fba-meta"><b>' + escapeHtml(it.id) + '</b>　' + escapeHtml(it.time) + '　<span class="fba-kind">' + escapeHtml(it.kind) + '</span>　' +
+          escapeHtml([it.campus, it.dept].filter(Boolean).join(' ') || '未選學系') + '　頁面：' + escapeHtml(it.page || '—') + (it.course ? '　課程：' + escapeHtml(it.course) : '') + '</div>' +
+        '<div class="fba-text">' + escapeHtml(it.text).replace(/\n/g, '<br>') + '</div>' +
+        '<div class="fba-meta">回覆信箱：' + (it.email ? escapeHtml(it.email) : '<span style="color:var(--critical);">未留（無法寄信，請改用電話或學系信箱）</span>') + (it.login ? '　登入帳號：' + escapeHtml(it.login) : '') +
+          (it.doneAt ? '　上次處理：' + escapeHtml(it.doneAt) : '') + '</div>' +
+        '<div class="fba-grid"><label>狀態<select class="fba-st">' + ['待處理','處理中','已回覆','已上線','不處理'].map(function(x){ return '<option' + (x === it.status ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
+          '<label>處理說明（記在試算表）<textarea class="fba-note" rows="2">' + escapeHtml(it.note || '') + '</textarea></label></div>' +
+        (it.email ? '<details class="fba-rp"' + (closed ? '' : ' open') + '><summary>回覆信內容（可修改）</summary><textarea class="fba-reply" rows="9">' + escapeHtml(fbReplyDraft(it)) + '</textarea></details>' : '') +
+        '<div class="fba-btns">' + (it.email ? '<button type="button" class="btn primary fba-send" style="width:auto;">寄出回覆並更新狀態</button>' : '') +
+          '<button type="button" class="btn fba-save" style="width:auto;">只更新狀態</button><span class="fba-msg"></span></div></div>';
+    }).join('') + '</div>';
+    el.innerHTML = h;
+    var all = document.getElementById('fbaAll'); if(all) all.onchange = function(){ FBA.all = this.checked; fbAdminRender(); };
+    var rl = document.getElementById('fbaReload'); if(rl) rl.onclick = function(){ fbAdminLoad(); };
+    Array.prototype.forEach.call(el.querySelectorAll('.fba-item'), function(box){
+      var it = items[Number(box.dataset.fbi)], msg = box.querySelector('.fba-msg');
+      var note = box.querySelector('.fba-note'), reply = box.querySelector('.fba-reply'), st = box.querySelector('.fba-st');
+      if(reply && note) note.addEventListener('change', function(){ if(reply.value.indexOf('（請在這裡說明處理結果）') >= 0) reply.value = reply.value.replace('（請在這裡說明處理結果）', note.value.trim() || '（請在這裡說明處理結果）'); });
+      var go = function(send){
+        if(send && reply && reply.value.indexOf('（請在這裡說明處理結果）') >= 0){ msg.style.color = 'var(--critical)'; msg.textContent = '請先在回覆信裡填寫處理情形。'; return; }
+        if(send && st.value === '待處理') st.value = '已回覆';
+        if(send && !window.confirm('寄出回覆給 ' + it.email + '？')) return;
+        Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.disabled = true; });
+        msg.style.color = 'var(--ink-2)'; msg.textContent = send ? '寄送中…' : '更新中…';
+        fbAdminPost({action:'update', row:it.row, id:it.id, status:st.value, note:note.value, sendMail:!!send, reply:reply ? reply.value : ''}).then(function(d){
+          if(!d || !d.ok){ msg.style.color = 'var(--critical)'; msg.textContent = '✗ ' + ((d && d.error) || '更新失敗'); Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.disabled = false; }); return; }
+          it.status = d.status; it.note = note.value; it.doneAt = d.doneAt;
+          toast(d.mailed ? '已寄出回覆並更新狀態' : '已更新狀態'); fbAdminRender();
+        }).catch(function(){ msg.style.color = 'var(--critical)'; msg.textContent = '✗ 連線失敗，請稍後再試'; Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.disabled = false; }); });
+      };
+      var bs = box.querySelector('.fba-send'); if(bs) bs.onclick = function(){ go(true); };
+      box.querySelector('.fba-save').onclick = function(){ go(false); };
+    });
+  }
   function toast(msg){
     var t = document.getElementById('toast');
     t.textContent = msg;
