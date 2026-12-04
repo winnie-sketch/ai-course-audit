@@ -5297,8 +5297,7 @@
     var base = draftBaseTexts(track);
     return DR_TEXTS.filter(function(t){ return t[2] && data && data.texts && data.texts[t[0]] != null && String(data.texts[t[0]]).trim() !== base[t[0]]; });
   }
-  function draftTextStatus(data, track){   // 'mod' 已修改｜'ok' 已確認不需修改｜'todo' 待確認
-    if(draftTextChanges(data, track).length) return 'mod';
+  function draftTextStatus(data, track){   // 'ok' 學系已確認｜'todo' 待確認（不論有沒有修改，都要按「已確認」）
     return data && data.textsOk ? 'ok' : 'todo';
   }
   function draftElectiveCalc(r){
@@ -5508,9 +5507,9 @@
     html += '<div id="drPanel"></div>';
     // 畢業條件說明（匯出第 2 頁）
     var chg = draftTextChanges(data, track), bt = draftBaseTexts(track), tst = isBase ? 'base' : draftTextStatus(data, track);
-    var tbadge = tst === 'mod' ? '　<span class="dr-tmod">已修改 ' + chg.length + ' 段</span>' : tst === 'ok' ? '　<span class="dr-tok">已確認</span>' : tst === 'todo' ? '　<span class="dr-ttodo">待確認</span>' : '';
-    html += '<details class="dr-texts' + (tst === 'todo' ? ' todo' : '') + '"' + (tst === 'todo' || tst === 'mod' ? ' open' : '') + '><summary><b>畢業條件說明</b>（匯出 Excel 第 2 頁）' + tbadge + '</summary>' +
-      (tst === 'todo' ? '<div class="dr-tnote">請確認實習學分、院訂、系組訂說明是否沿用 ' + DRAFT_BASE + ' 學年度；需要修改就直接改，不需修改請按最下方「✓ 已確認，不需修改」。</div>' : '') +
+    var tbadge = (tst === 'ok' ? '　<span class="dr-tok">已確認</span>' : tst === 'todo' ? '　<span class="dr-ttodo">待確認</span>' : '') + (chg.length ? ' <span class="dr-tmod">修改 ' + chg.length + ' 段</span>' : '');
+    html += '<details class="dr-texts' + (tst === 'todo' ? ' todo' : '') + '"' + (tst === 'todo' ? ' open' : '') + '><summary><b>畢業條件說明</b>（匯出 Excel 第 2 頁）' + tbadge + '</summary>' +
+      (tst === 'todo' ? '<div class="dr-tnote">請檢查實習學分、院訂、系組訂說明（預設沿用 ' + DRAFT_BASE + ' 學年度；需要修改請先按上方「✏️ 編輯」），檢查完按最下方「✓ 已確認」。</div>' : '') +
       '<div class="hint" style="margin:4px 0 8px;">實習學分、院訂、系組訂說明可由學系修改（預設帶入 ' + DRAFT_BASE + ' 學年度）；共同課程與校訂畢業條件由教務處、共同課程委員會統一維護。</div>' +
       DR_TEXTS.map(function(t){
         var val = draftText(data, track, t[0]), mod = t[2] && val.trim() !== bt[t[0]];
@@ -5520,8 +5519,8 @@
               : '<textarea class="dr-tta" data-text="' + t[0] + '" rows="3">' + escapeHtml(val) + '</textarea>') +
           (mod ? '<details class="dr-tbase"><summary>' + DRAFT_BASE + ' 學年度原文' + (ro ? '' : '　<button type="button" class="fb-link" data-trestore="' + t[0] + '">還原 ' + DRAFT_BASE + '</button>') + '</summary><div>' + (escapeHtml(bt[t[0]]) || '—').replace(/\n/g, '<br>') + '</div></details>' : '') + '</div>';
       }).join('') +
-      (tst === 'todo' && !locked ? '<div style="margin-top:8px;"><button type="button" class="btn primary" id="drTextsOk" style="width:auto;">✓ 已確認，不需修改</button></div>' : '') +
-      (tst === 'ok' && !locked ? '<div class="hint" style="margin-top:6px;">已確認沿用 ' + DRAFT_BASE + ' 學年度說明。<button type="button" class="fb-link" id="drTextsUndo">取消確認</button></div>' : '') +
+      (tst === 'todo' && !locked ? '<div style="margin-top:8px;"><button type="button" class="btn primary" id="drTextsOk" style="width:auto;">✓ 已確認</button></div>' : '') +
+      (tst === 'ok' && !locked ? '<div class="hint" style="margin-top:6px;">學系已確認畢業條件說明。<button type="button" class="fb-link" id="drTextsUndo">取消確認</button></div>' : '') +
       '</details>';
     // 異動清單
     if(!isBase) html += '<div class="card-head" style="margin-top:14px;"><h3 style="font-size:13.5px;">異動清單（與 ' + DRAFT_BASE + ' 學年度比較，系統自動產生）</h3><span class="req opt">' + diffs.length + ' 筆</span></div>' +
@@ -6157,7 +6156,8 @@
           if(!x){ pend++; loadDraft(t); if(dk === 'none'){ ds = '讀取中…'; dk = 'wait'; } return; }
           if(x.data) draftChecks(x.data).forEach(function(k){ if(k.ok === false) ck.push((tr.length > 1 ? t + '：' : '') + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need))); });
           if(x.data){ var tsx = draftTextStatus(x.data, t), pre = tr.length > 1 ? t + '：' : '';
-            tx.push(pre + (tsx === 'mod' ? '已修改（' + draftTextChanges(x.data, t).map(function(c){ return c[1]; }).join('、') + '）' : tsx === 'ok' ? '已確認' : '待確認'));
+            var tcg = draftTextChanges(x.data, t).map(function(c){ return c[1]; });
+            tx.push(pre + (tsx === 'ok' ? '已確認' : '待確認') + (tcg.length ? '（修改：' + tcg.join('、') + '）' : ''));
             if(tsx === 'todo') ttodoN = true; }
           if(x.data){ if(x.status === '已送出'){ if(dk !== 'ok'){ ds = '已確認'; dk = 'ok'; } } else if(dk !== 'ok'){ ds = '編輯中'; dk = 'ele'; } }
         });
