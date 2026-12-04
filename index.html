@@ -5478,18 +5478,6 @@
       '<div class="dr-checks">' + checks.map(function(k){
         return '<span class="dr-ck ' + (k.ok === null ? 'na' : (k.ok ? 'ok' : 'bad')) + '">' + (k.ok === null ? '' : (k.ok ? '✓ ' : '✕ ')) + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need)) + '</span>';
       }).join('') + (checks.some(function(k){ return k.ok === false; }) ? '<span class="hint" style="margin:0;">檢核不符仍可存檔；規範或檢核有疑問可 <button type="button" class="fb-link" data-fb="操作問題" data-fb-text="學分檢核有疑問：">問註課組</button></span>' : '') + '</div></div>';
-    // 畢業條件說明（匯出第 2 頁）
-    var chg = draftTextChanges(data, track), bt = draftBaseTexts(track);
-    html += '<details class="dr-texts"' + (chg.length ? ' open' : '') + '><summary><b>畢業條件說明</b>（匯出 Excel 第 2 頁）' + (chg.length ? '　<span class="dr-tmod">已修改 ' + chg.length + ' 段</span>' : '') + '</summary>' +
-      '<div class="hint" style="margin:4px 0 8px;">實習學分、院訂、系組訂說明可由學系修改（預設帶入 ' + DRAFT_BASE + ' 學年度）；共同課程與校訂畢業條件由教務處、共同課程委員會統一維護。</div>' +
-      DR_TEXTS.map(function(t){
-        var val = draftText(data, track, t[0]), mod = t[2] && val.trim() !== bt[t[0]];
-        if(!t[2]) return '<div class="dr-trow"><div class="dr-tlab">' + t[1] + ' <span class="dr-tlock">統一維護</span></div><div class="dr-tro">' + (escapeHtml(val) || '—').replace(/\n/g, '<br>') + '</div></div>';
-        return '<div class="dr-trow"><div class="dr-tlab">' + t[1] + (mod ? ' <span class="dr-tmod">已修改</span>' : '') + '</div>' +
-          (ro ? '<div class="dr-tro">' + (escapeHtml(val) || '—').replace(/\n/g, '<br>') + '</div>'
-              : '<textarea class="dr-tta" data-text="' + t[0] + '" rows="3">' + escapeHtml(val) + '</textarea>') +
-          (mod ? '<details class="dr-tbase"><summary>' + DRAFT_BASE + ' 學年度原文' + (ro ? '' : '　<button type="button" class="fb-link" data-trestore="' + t[0] + '">還原 ' + DRAFT_BASE + '</button>') + '</summary><div>' + (escapeHtml(bt[t[0]]) || '—').replace(/\n/g, '<br>') + '</div></details>' : '') + '</div>';
-      }).join('') + '</details>';
     // 四年格狀表
     if(!ro) html += '<div class="hint" style="margin:10px 0 6px;">拖拉卡片可調整<b>類別</b>（拖到另一列，例如系必 → 系選 ＝ 必修改選修）或<b>年級學期</b>（拖到另一欄）；點卡片可改名稱、學分、刪除；每格右下「＋」可新增科目。</div>';
     html += '<div class="table-wrap" style="max-height:none;"><table class="dr-grid"><thead><tr><th class="dr-cat">類別</th>' +
@@ -5510,6 +5498,18 @@
     html += '<div class="dr-legend"><span class="st-same">未變動</span><span class="st-chg">有異動</span><span class="st-new">新增</span><span class="st-del">刪除</span></div>';
     if(!isBase && commonCampusOfTrack(track) === '臺北校區') html += '<label style="display:block;margin:10px 0 0;font-size:13px;"><input type="checkbox" id="drNeedProg"' + (data.needProgAI ? ' checked' : '') + (ro ? ' disabled' : '') + '> 本系學生須修通識「程式思維與 AI 應用」（本系未開設程式思維與 AI 應用相關必修）<span class="hint" style="margin:0 0 0 6px;display:inline;">勾選後，AI 能力缺口會把這門共同課程算進來</span></label>';
     html += '<div id="drPanel"></div>';
+    // 畢業條件說明（匯出第 2 頁）
+    var chg = draftTextChanges(data, track), bt = draftBaseTexts(track);
+    html += '<details class="dr-texts"' + (chg.length ? ' open' : '') + '><summary><b>畢業條件說明</b>（匯出 Excel 第 2 頁）' + (chg.length ? '　<span class="dr-tmod">已修改 ' + chg.length + ' 段</span>' : '') + '</summary>' +
+      '<div class="hint" style="margin:4px 0 8px;">實習學分、院訂、系組訂說明可由學系修改（預設帶入 ' + DRAFT_BASE + ' 學年度）；共同課程與校訂畢業條件由教務處、共同課程委員會統一維護。</div>' +
+      DR_TEXTS.map(function(t){
+        var val = draftText(data, track, t[0]), mod = t[2] && val.trim() !== bt[t[0]];
+        if(!t[2]) return '<div class="dr-trow"><div class="dr-tlab">' + t[1] + ' <span class="dr-tlock">統一維護</span></div><div class="dr-tro">' + (escapeHtml(val) || '—').replace(/\n/g, '<br>') + '</div></div>';
+        return '<div class="dr-trow"><div class="dr-tlab">' + t[1] + (mod ? ' <span class="dr-tmod">已修改</span>' : '') + '</div>' +
+          (ro ? '<div class="dr-tro">' + (escapeHtml(val) || '—').replace(/\n/g, '<br>') + '</div>'
+              : '<textarea class="dr-tta" data-text="' + t[0] + '" rows="3">' + escapeHtml(val) + '</textarea>') +
+          (mod ? '<details class="dr-tbase"><summary>' + DRAFT_BASE + ' 學年度原文' + (ro ? '' : '　<button type="button" class="fb-link" data-trestore="' + t[0] + '">還原 ' + DRAFT_BASE + '</button>') + '</summary><div>' + (escapeHtml(bt[t[0]]) || '—').replace(/\n/g, '<br>') + '</div></details>' : '') + '</div>';
+      }).join('') + '</details>';
     // 異動清單
     if(!isBase) html += '<div class="card-head" style="margin-top:14px;"><h3 style="font-size:13.5px;">異動清單（與 ' + DRAFT_BASE + ' 學年度比較，系統自動產生）</h3><span class="req opt">' + diffs.length + ' 筆</span></div>' +
       (diffs.length ? '<div class="table-wrap" style="max-height:none;"><table class="dr-diff"><thead><tr><th>異動</th><th>科目</th><th>' + DRAFT_BASE + '</th><th>' + DRAFT_YEAR + '</th><th style="min-width:220px;">異動理由</th></tr></thead><tbody>' +
