@@ -550,6 +550,10 @@
   .search-result-item{padding:9px 12px;font-size:12.5px;cursor:pointer;border-bottom:1px solid var(--border);}
   .search-result-item:last-child{border-bottom:none;}
   .search-result-item:hover{background:var(--surface-hover, rgba(127,127,127,0.12));}
+  .ask-inline{margin:8px 0;padding:12px 14px;border:2px solid var(--accent, #b0761f);border-radius:10px;background:var(--surface-raised, #fff);box-shadow:0 4px 14px rgba(0,0,0,.12);}
+  .ask-inline .ask-msg{white-space:pre-wrap;font-size:13.5px;line-height:1.7;color:var(--ink);margin-bottom:10px;font-weight:600;}
+  .ask-inline .ask-btns{display:flex;gap:8px;justify-content:flex-end;}
+  .ask-inline .ask-btns .btn{width:auto;padding:6px 16px;}
   .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:none;align-items:center;justify-content:center;z-index:100;padding:20px;}
   .modal-box{background:var(--surface-raised);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:22px 24px;max-width:360px;width:100%;}
   .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;}
@@ -1868,7 +1872,26 @@
     });
   }
   // 網頁內的確認視窗：網站嵌在協作平台時，瀏覽器的 window.confirm 可能被擋掉（會直接當成「取消」），所以一律用這個
+  var askLastBtn = null;
+  document.addEventListener('click', function(e){ var b = e.target && e.target.closest ? e.target.closest('button') : null; if(b && !b.closest('.ask-inline')) askLastBtn = b; }, true);
   function askConfirm(msg, onYes, yesLabel){
+    // 優先在按鈕正下方顯示確認框（嵌在協作平台時，置中的浮動視窗可能落在看不到的位置）
+    var a = askLastBtn;
+    Array.prototype.forEach.call(document.querySelectorAll('.ask-inline'), function(x){ x.remove(); });
+    if(a && document.body.contains(a) && a.offsetParent !== null){
+      var box = document.createElement('div');
+      box.className = 'ask-inline';
+      box.innerHTML = '<div class="ask-msg"></div><div class="ask-btns"><button type="button" class="btn" data-ask="no">取消</button><button type="button" class="btn primary" data-ask="yes"></button></div>';
+      box.querySelector('.ask-msg').textContent = msg;
+      box.querySelector('[data-ask=yes]').textContent = yesLabel || '確定';
+      box.querySelector('[data-ask=no]').onclick = function(){ box.remove(); };
+      box.querySelector('[data-ask=yes]').onclick = function(){ box.remove(); onYes(); };
+      var host = a.parentElement && a.parentElement !== document.body ? a.parentElement : a;
+      host.parentNode.insertBefore(box, host.nextSibling);
+      try { box.scrollIntoView({block:'nearest', behavior:'smooth'}); } catch(e){ box.scrollIntoView(false); }
+      setTimeout(function(){ box.querySelector('[data-ask=yes]').focus({preventScroll:true}); }, 30);
+      return;
+    }
     var m = document.getElementById('askModal');
     if(!m){ if(window.confirm(msg)) onYes(); return; }
     document.getElementById('askMsg').textContent = msg;
