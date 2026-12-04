@@ -346,6 +346,10 @@
   .dr-trow{margin:8px 0;}
   .dr-tlab{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:3px;}
   .dr-tmod{display:inline-block;font-size:11px;padding:0 6px;border-radius:6px;background:var(--warning-bg);color:#a06600;font-weight:700;}
+  .dr-tok{display:inline-block;font-size:11px;padding:0 6px;border-radius:6px;background:var(--good-bg);color:var(--good);font-weight:700;}
+  .dr-ttodo{display:inline-block;font-size:11px;padding:0 6px;border-radius:6px;background:var(--warning-bg);color:#a06600;font-weight:700;}
+  .dr-texts.todo{border-color:#e0a23a;}
+  .dr-tnote{font-size:12.5px;color:#a06600;margin:6px 0 2px;}
   .dr-tlock{display:inline-block;font-size:11px;padding:0 6px;border-radius:6px;background:var(--grid);color:var(--muted);font-weight:400;}
   .dr-tta{width:100%;box-sizing:border-box;font:inherit;font-size:12.5px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);resize:vertical;}
   .dr-tro{font-size:12.5px;color:var(--ink-2);line-height:1.6;white-space:normal;}
@@ -5293,6 +5297,10 @@
     var base = draftBaseTexts(track);
     return DR_TEXTS.filter(function(t){ return t[2] && data && data.texts && data.texts[t[0]] != null && String(data.texts[t[0]]).trim() !== base[t[0]]; });
   }
+  function draftTextStatus(data, track){   // 'mod' 已修改｜'ok' 已確認不需修改｜'todo' 待確認
+    if(draftTextChanges(data, track).length) return 'mod';
+    return data && data.textsOk ? 'ok' : 'todo';
+  }
   function draftElectiveCalc(r){
     var n = function(v){ return v === '' || v == null ? null : Number(v); };
     if(n(r.total) == null) return null;
@@ -5499,8 +5507,10 @@
     if(!isBase && commonCampusOfTrack(track) === '臺北校區') html += '<label style="display:block;margin:10px 0 0;font-size:13px;"><input type="checkbox" id="drNeedProg"' + (data.needProgAI ? ' checked' : '') + (ro ? ' disabled' : '') + '> 本系學生須修通識「程式思維與 AI 應用」（本系未開設程式思維與 AI 應用相關必修）<span class="hint" style="margin:0 0 0 6px;display:inline;">勾選後，AI 能力缺口會把這門共同課程算進來</span></label>';
     html += '<div id="drPanel"></div>';
     // 畢業條件說明（匯出第 2 頁）
-    var chg = draftTextChanges(data, track), bt = draftBaseTexts(track);
-    html += '<details class="dr-texts"' + (chg.length ? ' open' : '') + '><summary><b>畢業條件說明</b>（匯出 Excel 第 2 頁）' + (chg.length ? '　<span class="dr-tmod">已修改 ' + chg.length + ' 段</span>' : '') + '</summary>' +
+    var chg = draftTextChanges(data, track), bt = draftBaseTexts(track), tst = isBase ? 'base' : draftTextStatus(data, track);
+    var tbadge = tst === 'mod' ? '　<span class="dr-tmod">已修改 ' + chg.length + ' 段</span>' : tst === 'ok' ? '　<span class="dr-tok">已確認</span>' : tst === 'todo' ? '　<span class="dr-ttodo">待確認</span>' : '';
+    html += '<details class="dr-texts' + (tst === 'todo' ? ' todo' : '') + '"' + (tst === 'todo' || tst === 'mod' ? ' open' : '') + '><summary><b>畢業條件說明</b>（匯出 Excel 第 2 頁）' + tbadge + '</summary>' +
+      (tst === 'todo' ? '<div class="dr-tnote">請確認實習學分、院訂、系組訂說明是否沿用 ' + DRAFT_BASE + ' 學年度；需要修改就直接改，不需修改請按最下方「✓ 已確認，不需修改」。</div>' : '') +
       '<div class="hint" style="margin:4px 0 8px;">實習學分、院訂、系組訂說明可由學系修改（預設帶入 ' + DRAFT_BASE + ' 學年度）；共同課程與校訂畢業條件由教務處、共同課程委員會統一維護。</div>' +
       DR_TEXTS.map(function(t){
         var val = draftText(data, track, t[0]), mod = t[2] && val.trim() !== bt[t[0]];
@@ -5509,7 +5519,10 @@
           (ro ? '<div class="dr-tro">' + (escapeHtml(val) || '—').replace(/\n/g, '<br>') + '</div>'
               : '<textarea class="dr-tta" data-text="' + t[0] + '" rows="3">' + escapeHtml(val) + '</textarea>') +
           (mod ? '<details class="dr-tbase"><summary>' + DRAFT_BASE + ' 學年度原文' + (ro ? '' : '　<button type="button" class="fb-link" data-trestore="' + t[0] + '">還原 ' + DRAFT_BASE + '</button>') + '</summary><div>' + (escapeHtml(bt[t[0]]) || '—').replace(/\n/g, '<br>') + '</div></details>' : '') + '</div>';
-      }).join('') + '</details>';
+      }).join('') +
+      (tst === 'todo' && !locked ? '<div style="margin-top:8px;"><button type="button" class="btn primary" id="drTextsOk" style="width:auto;">✓ 已確認，不需修改</button></div>' : '') +
+      (tst === 'ok' && !locked ? '<div class="hint" style="margin-top:6px;">已確認沿用 ' + DRAFT_BASE + ' 學年度說明。<button type="button" class="fb-link" id="drTextsUndo">取消確認</button></div>' : '') +
+      '</details>';
     // 異動清單
     if(!isBase) html += '<div class="card-head" style="margin-top:14px;"><h3 style="font-size:13.5px;">異動清單（與 ' + DRAFT_BASE + ' 學年度比較，系統自動產生）</h3><span class="req opt">' + diffs.length + ' 筆</span></div>' +
       (diffs.length ? '<div class="table-wrap" style="max-height:none;"><table class="dr-diff"><thead><tr><th>異動</th><th>科目</th><th>' + DRAFT_BASE + '</th><th>' + DRAFT_YEAR + '</th><th style="min-width:220px;">異動理由</th></tr></thead><tbody>' +
@@ -5549,14 +5562,18 @@
       if(!authToken()){ needLogin(); return; }
       if(d.status === '已送出'){ d.status = '編輯中'; draftEditing = true; draftSave(); renderDraftCard(); return; }
       var miss = draftDiffs(d.data).filter(function(x){ return !String(x.c.reason || '').trim(); }).length;
-      var badL = draftChecks(d.data).filter(function(k){ return k.ok === false; }), bad = badL.length;
-      if(!window.confirm('確認存檔 ' + DRAFT_YEAR + ' 學年度課程計畫表？' + (miss ? '\n・尚有 ' + miss + ' 筆異動未填理由' : '') + (bad ? '\n・學分檢核有 ' + bad + ' 項不符：' + badL.map(function(k){ return '\n　✕ ' + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need)); }).join('') + '\n　（仍可存檔）' : '') + '\n確認後將鎖定，可匯出列印送系院校課程委員會；需要修改時按「解除確認」。')) return;
+      var badL = draftChecks(d.data).filter(function(k){ return k.ok === false; }), bad = badL.length, ttodo = draftTextStatus(d.data, draftTrack()) === 'todo';
+      if(!window.confirm('確認存檔 ' + DRAFT_YEAR + ' 學年度課程計畫表？' + (miss ? '\n・尚有 ' + miss + ' 筆異動未填理由' : '') + (bad ? '\n・學分檢核有 ' + bad + ' 項不符：' + badL.map(function(k){ return '\n　✕ ' + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need)); }).join('') + '\n　（仍可存檔）' : '') + (ttodo ? '\n・畢業條件說明尚未確認（實習學分、院訂、系組訂）' : '') + '\n確認後將鎖定，可匯出列印送系院校課程委員會；需要修改時按「解除確認」。')) return;
       d.status = '已送出'; draftEditing = false; draftSave(); renderDraftCard();
     };
     if(locked) return;
     Array.prototype.forEach.call(el.querySelectorAll('[data-rule]'), function(inp){
       inp.addEventListener('change', function(){ var d = draftOf(); draftSnapshot(); d.data.rules[inp.dataset.rule] = inp.value === '' ? '' : Number(inp.value); draftSave(); renderDraftCard(); });
     });
+    var tok = document.getElementById('drTextsOk');
+    if(tok) tok.onclick = function(){ var d = draftOf(); if(!d || !d.data) return; if(!authToken()){ needLogin(); return; } draftSnapshot(); d.data.textsOk = true; draftSave(); renderDraftCard(); };
+    var tun = document.getElementById('drTextsUndo');
+    if(tun) tun.onclick = function(ev){ ev.preventDefault(); var d = draftOf(); if(!d || !d.data) return; draftSnapshot(); d.data.textsOk = false; draftSave(); renderDraftCard(); };
     var ea = document.getElementById('drElecApply');
     if(ea) ea.onclick = function(ev){ ev.preventDefault(); var d = draftOf(); var c = draftElectiveCalc(d.data.rules); if(c == null) return; draftSnapshot(); d.data.rules.elective = c; draftSave(); renderDraftCard(); };
     Array.prototype.forEach.call(el.querySelectorAll('.dr-tta'), function(ta){
@@ -6133,13 +6150,15 @@
     T.order.forEach(function(c){
       if(pvCol && c !== pvCol) return;
       Object.keys(T.tree[c].depts).sort().forEach(function(d){
-        var tr = T.tree[c].depts[d], ds = '未建立', dk = 'none', ck = [], tx = [];
+        var tr = T.tree[c].depts[d], ds = '未建立', dk = 'none', ck = [], tx = [], ttodoN = false;
         tr.forEach(function(t){
           var off = PLAN_DATA.rows.some(function(r){ return r['系所'] === t && r['入學學年度'] === DRAFT_YEAR; }), x = DRAFTS[DRAFT_YEAR + '||' + t];
           if(off){ ds = '正式計畫表'; dk = 'ok'; return; }
           if(!x){ pend++; loadDraft(t); if(dk === 'none'){ ds = '讀取中…'; dk = 'wait'; } return; }
           if(x.data) draftChecks(x.data).forEach(function(k){ if(k.ok === false) ck.push((tr.length > 1 ? t + '：' : '') + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need))); });
-          if(x.data) draftTextChanges(x.data, t).forEach(function(c){ tx.push((tr.length > 1 ? t + '：' : '') + c[1]); });
+          if(x.data){ var tsx = draftTextStatus(x.data, t), pre = tr.length > 1 ? t + '：' : '';
+            tx.push(pre + (tsx === 'mod' ? '已修改（' + draftTextChanges(x.data, t).map(function(c){ return c[1]; }).join('、') + '）' : tsx === 'ok' ? '已確認' : '待確認'));
+            if(tsx === 'todo') ttodoN = true; }
           if(x.data){ if(x.status === '已送出'){ if(dk !== 'ok'){ ds = '已確認'; dk = 'ok'; } } else if(dk !== 'ok'){ ds = '編輯中'; dk = 'ele'; } }
         });
         var s16 = hmWithYear(DRAFT_YEAR, function(){ return hmStats(tr); }), s15 = hmWithYear(DRAFT_BASE, function(){ return hmStats(tr); });
@@ -6147,7 +6166,7 @@
         var jobs = null; [DRAFT_BASE, DRAFT_YEAR].some(function(y){ var x = industryState[y + '||' + d]; if(x){ jobs = x; return x.length > 0; } return false; });
         if(!jobs){ pend++; loadIndustryFromCloud(DRAFT_BASE, d); }
         var nc = cp ? cp.filter(function(a){ return a && a.name; }).length : null, nj = jobs ? jobs.filter(function(j){ return j.title; }).length : null;
-        rows.push({col:c, dept:d, ds:ds, dk:dk, ck:ck, tx:tx, s16:s16, s15:s15, nc:nc, nj:nj, map:(dk === 'ok' || dk === 'ele') && nc > 0});
+        rows.push({col:c, dept:d, ds:ds, dk:dk, ck:ck, tx:tx, ttodo:ttodoN, s16:s16, s15:s15, nc:nc, nj:nj, map:(dk === 'ok' || dk === 'ele') && nc > 0});
       });
     });
     var cnt = function(f){ return rows.filter(f).length; };
@@ -6156,7 +6175,8 @@
     document.getElementById('pvTitle').textContent = pvCol || '全校';
     var h = '<div class="stat-row" style="grid-template-columns:repeat(4,1fr);">' +
       tile('學系／學程', rows.length + '<small>系</small>', pvCol ? escapeHtml(pvCol) : '全校') +
-      tile(DRAFT_YEAR + ' 課程架構已確認', cnt(function(r){ return r.dk === 'ok'; }) + '<small>／' + rows.length + '</small>', '編輯中 ' + cnt(function(r){ return r.dk === 'ele'; }) + '・未建立 ' + cnt(function(r){ return r.dk === 'none'; }) + (cnt(function(r){ return r.ck.length; }) ? '・<b style="color:var(--critical)">學分檢核不符 ' + cnt(function(r){ return r.ck.length; }) + ' 系</b>' : '')) +
+      tile(DRAFT_YEAR + ' 課程架構已確認', cnt(function(r){ return r.dk === 'ok'; }) + '<small>／' + rows.length + '</small>', '編輯中 ' + cnt(function(r){ return r.dk === 'ele'; }) + '・未建立 ' + cnt(function(r){ return r.dk === 'none'; }) + (cnt(function(r){ return r.ck.length; }) ? '・<b style="color:var(--critical)">學分檢核不符 ' + cnt(function(r){ return r.ck.length; }) + ' 系</b>' : '') +
+        (cnt(function(r){ return r.ttodo; }) ? '・<b style="color:#a06600">畢業條件說明待確認 ' + cnt(function(r){ return r.ttodo; }) + ' 系</b>' : '')) +
       tile(DRAFT_YEAR + ' 科目盤點完成', cnt(function(r){ return r.s16.total && r.s16.tagged >= r.s16.total; }) + '<small>／' + rows.length + '</small>', '已盤點科目 ' + rows.reduce(function(n, r){ return n + r.s16.tagged; }, 0) + '／' + rows.reduce(function(n, r){ return n + r.s16.total; }, 0)) +
       tile('可產生 AI 賦能課程地圖', cnt(function(r){ return r.map; }) + '<small>／' + rows.length + '</small>', '已有 ' + DRAFT_YEAR + ' 計畫表且已建立專業 AI 能力') + '</div>';
     h += '<div class="card"><div class="card-head"><h3>各學系進度</h3></div><div class="hint">依科目計算（一個學科代碼一筆），與首頁儀表板同一套資料。' + (pend ? '還有部分資料讀取中，表格會陸續更新…' : '') + '</div>' +
@@ -6166,7 +6186,7 @@
         return '<tr><td>' + escapeHtml(r.col) + '</td><th>' + escapeHtml(r.dept) + '</th>' +
           '<td><span class="cv-pill ' + (r.dk === 'ok' ? 'cv-ok' : r.dk === 'ele' ? 'cv-ele' : r.dk === 'none' ? 'cv-none' : '') + '">' + r.ds + '</span>' +
             (r.ck.length ? '<div class="pv-ck" style="margin-top:4px;color:var(--critical);font-size:12px;font-weight:700;line-height:1.5;">✕ 學分檢核 ' + r.ck.length + ' 項不符' + r.ck.map(function(x){ return '<div style="font-weight:400;">' + escapeHtml(x) + '</div>'; }).join('') + '</div>' : '') +
-            (r.tx.length ? '<div style="margin-top:4px;color:var(--ink-2);font-size:12px;line-height:1.5;">📝 修改畢業條件說明：' + escapeHtml(r.tx.join('、')) + '</div>' : '') + '</td>' +
+            (r.tx.length ? '<div style="margin-top:4px;font-size:12px;line-height:1.5;color:' + (r.ttodo ? '#a06600' : 'var(--ink-2)') + ';">📝 畢業條件說明：' + escapeHtml(r.tx.join('；')) + '</div>' : '') + '</td>' +
           '<td><div class="pv-prog"><i><u style="width:' + p16 + '%"></u></i><span>' + r.s16.tagged + '／' + r.s16.total + '</span></div></td>' +
           '<td class="pv-sm">' + r.s15.tagged + '／' + r.s15.total + '</td>' +
           '<td>' + (r.nj === null || r.nc === null ? '<span class="hint" style="margin:0;">讀取中…</span>' : '職業 ' + r.nj + '・能力 ' + r.nc + (r.map ? ' <span class="cv-pill cv-ok">可產生</span>' : '')) + '</td></tr>';
