@@ -1971,11 +1971,14 @@
     COURSES.forEach(function(c){ if(c.academicYear === year && c.campus === campus) colleges.add(c.college); });
     Array.from(colleges).sort().forEach(function(college){ collegeSel.appendChild(new Option(college, college)); });
   }
+  // 116 新設、尚無開課資料的系組（不會出現在開課資料產生的系所選單，在此補上）
+  var NEW_TRACKS = {'AI設計職人學士學位學程':{campus:'臺北校區', college:'設計學院'}};
   function populateDepts(year, campus, college){
     if(!college){ resetSelect(deptSel, '請先選擇學院', false); return; }
     resetSelect(deptSel, '請選擇系所…', true);
     var depts = new Set();
     COURSES.forEach(function(c){ if(c.academicYear === year && c.college === college && c.campus === campus) depts.add(c.dept); });
+    Object.keys(NEW_TRACKS).forEach(function(d){ if(NEW_TRACKS[d].campus === campus && NEW_TRACKS[d].college === college) depts.add(d); });
     Array.from(depts).sort().forEach(function(dept){ deptSel.appendChild(new Option(dept, dept)); });
     if(college === '共同課程委員會' && COMMON_DEPT[campus]) deptSel.insertBefore(new Option(COMMON_DEPT[campus], COMMON_DEPT[campus]), deptSel.options[1] || null);   // 共同課程（學分說明、標註）
   }
@@ -3365,12 +3368,13 @@
       var d = r['系所'];
       if((d === currentDept || d.indexOf(currentDept) === 0) && !seen[d]){ seen[d] = 1; out.push(d); }
     });
+    if(NEW_TRACKS[currentDept] && !seen[currentDept]) out.push(currentDept);
     return out.sort();
   }
   function planYears(track){
     var y = {};
     PLAN_DATA.rows.forEach(function(r){ if(r['系所'] === track) y[r['入學學年度']] = 1; });
-    if(!y[DRAFT_YEAR] && draftRowsFor(track)) y[DRAFT_YEAR] = 1;  // 有 116 草稿時，115、116 都可切換（預設 116）
+    if(!y[DRAFT_YEAR] && (draftRowsFor(track) || NEW_TRACKS[track])) y[DRAFT_YEAR] = 1;  // 有 116 草稿時，115、116 都可切換（預設 116）
     return Object.keys(y).sort().reverse();
   }
   function planYearOf(track){ var ys = planYears(track); return ys.indexOf(planSel.year) >= 0 ? planSel.year : ys[0]; }
@@ -4415,7 +4419,7 @@
     ['A','B','C','D'].forEach(function(dm){
       if(info && info.tag) dimSuggests(info.tag, dm).forEach(function(sg){
         var p = coach.prac['S' + sg.k]; if(!p || !p.on) return;
-        L.push({dim:dm, text:'（本課建議做法）' + sg.text, wk:p.wk || '', task:p.task || '', pct:p.pct || ''});
+        L.push({dim:dm, text:'（本課程建議做法）' + sg.text, wk:p.wk || '', task:p.task || '', pct:p.pct || ''});
       });
       COACH_PRACTICES[dm].forEach(function(txt, i){
         var p = coach.prac[dm + i]; if(!p || !p.on) return;
@@ -4442,7 +4446,7 @@
       '【階段一：教學設計（先做，不要一開始就改寫文字）】',
       'a. 了解課程：讀完下方課程資料。若教師勾選的做法很少或沒有，先問 1–3 個問題，了解這門課的主要內容、既有作業或專題、學生程度。',
       'b. 提出設計：針對每項目標能力，提出 2 個結合課程專業內容、可行、不會大幅增加負擔的 AI 學習活動。每個活動都要寫清楚：學生做什麼（約第幾週）、學生交出什麼、怎麼列入成績評量（評分重點、占幾 %）、為什麼能培養這項能力（對應下方教育部能力描述）。可參考教師勾選做法附的「怎麼教」。',
-      'b-2. 依本課專業改寫：通用做法與「怎麼教」只是示例，不可照抄。每個活動都要用本課領域真實的任務、資料、案例或作品（例如會計課用財報、設計課用作品集），並對準學系寫的具體能力；「本課建議做法」已依本課計畫表提出，優先採用。',
+      'b-2. 依本課專業改寫：通用做法與「怎麼教」只是示例，不可照抄。每個活動都要用本課領域真實的任務、資料、案例或作品（例如會計課用財報、設計課用作品集），並對準學系寫的具體能力；「本課程建議做法」已依本課計畫表提出，優先採用。',
       'c. 請教師選擇或修改，確認會實際執行的活動。教師沒有確認會做的，一律不寫入。',
       '',
       '【階段二：寫進教學計畫表（每一輪都照做）】',
@@ -4634,7 +4638,7 @@
                 '<input data-pk="' + k + '" data-pf="pct" placeholder="占分，如 10%" value="' + escapeHtml(p.pct || '') + '"></div>' : ''; };
         return '<div class="coach-dim"><div class="coach-dimh">' + dm + ' ' + DIM_NAME[dm] + (info.dims && info.dims[dm] ? '<span class="co-lv">' + who + '期待：' + LEVEL_PLAIN[info.dims[dm]] + '</span>' : '') + '</div>' +
           (st.length ? '<div class="co-goal">🎯 <b>' + who + '希望學生能做到：</b>' + st.map(escapeHtml).join('；') + '</div>' : '') +
-          (sgs.length ? '<div class="co-sub">本課建議做法<span>課程標註助手讀本課教學計畫表後提出，最貼近本課專業</span></div>' +
+          (sgs.length ? '<div class="co-sub">本課程建議做法<span>課程標註助手讀本課教學計畫表後提出，最貼近本課專業</span></div>' +
             sgs.map(function(sg){ var k = 'S' + sg.k, p = coach.prac[k] || {};
               return '<div class="coach-pr co-sg"><label><input type="checkbox" data-pk="' + k + '"' + (p.on ? ' checked' : '') + '> ' + escapeHtml(sg.text) + '</label>' + pin(k, p) + '</div>'; }).join('') : '') +
           '<div class="co-sub">' + (sgs.length ? '其他' : '') + '通用做法<span>示例，請依本課專業調整；④ 的 AI 同事會陪你改成本課版本</span></div>' +
