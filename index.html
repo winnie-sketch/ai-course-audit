@@ -580,6 +580,14 @@
   .fba-rp{margin-top:6px;font-size:12.5px;} .fba-rp summary{cursor:pointer;color:var(--ink-2);}
   .fba-btns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;}
   .fba-msg{font-size:12.5px;font-weight:700;}
+  .pt-item{border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin:8px 0;background:var(--surface-raised);}
+  .pt-item.sent{opacity:.7;}
+  .pt-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13.5px;}
+  .pt-head b{font-size:14px;}
+  .pt-tag{display:inline-block;padding:0 6px;border-radius:6px;font-size:11.5px;font-weight:700;background:var(--grid);}
+  .pt-tag.cr{background:#fde2e1;color:#a4261f;} .pt-tag.wn{background:#fff1d6;color:#8a5a00;}
+  .pt-iss{margin:4px 0 0 22px;padding:0;font-size:12.5px;line-height:1.6;color:var(--ink-2);}
+  .pt-item textarea{width:100%;box-sizing:border-box;font:inherit;font-size:12.5px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);}
   .nt-head{margin:12px 0 8px;font-size:13px;color:var(--ink-2);}
   .nt-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;}
   .nt-card{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-raised);font-size:13px;}
@@ -862,7 +870,7 @@
     </section>
     <div class="pv-bar" id="pvBar"></div>
     <div id="stepBanner"></div>
-    <section id="progView"><div class="topbar pv-top"><div><div class="eyebrow">進度總覽</div><h2 id="pvTitle">全校</h2></div></div><div class="pv-in" id="pvBody"><div class="hint">資料讀取中…</div></div><div class="pv-in" id="fbAdmin" style="display:none;padding-top:0;"></div></section>
+    <section id="progView"><div class="topbar pv-top"><div><div class="eyebrow">進度總覽</div><h2 id="pvTitle">全校</h2></div></div><div class="pv-in" id="pvBody"><div class="hint">資料讀取中…</div></div><div class="pv-in" id="patrolAdmin" style="display:none;padding-top:0;"></div><div class="pv-in" id="fbAdmin" style="display:none;padding-top:0;"></div></section>
     <div class="topbar">
       <div>
         <div class="eyebrow">系所課程盤點</div>
@@ -1407,7 +1415,7 @@
     if(!tok || !WEBAPP_URL){ PERM = null; renderAuthBox(); updateReadOnlyBar(); return; }
     fetch(WEBAPP_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({type:'perm', auth:tok}), credentials:'omit'})
       .then(function(r){ return r.text(); })
-      .then(function(t){ var d = JSON.parse(t); PERM = (d && d.ok) ? d : null; renderAuthBox(); updateReadOnlyBar(); if(typeof fbAdminInit === 'function') fbAdminInit(); })
+      .then(function(t){ var d = JSON.parse(t); PERM = (d && d.ok) ? d : null; renderAuthBox(); updateReadOnlyBar(); if(typeof fbAdminInit === 'function') fbAdminInit(); if(typeof patrolInit === 'function') patrolInit(); })
       .catch(function(){});
   }
   function editDeptNow(){ return currentDept || (planSel && planSel.track) || ''; }
@@ -1873,6 +1881,85 @@
       var bs = box.querySelector('.fba-send'); if(bs) bs.onclick = function(){ go(true); };
       box.querySelector('.fba-save').onclick = function(){ go(false); };
     });
+  }
+
+  /* ---------- 🔎 巡檢員（進度總覽；限教務處管理者）：每天早上自動巡檢，起草提醒信；勾選後才寄出 ---------- */
+  var PT = {items:null, loading:false, err:'', date:'', quota:null, sel:{}, edit:{}, only:'all'};
+  function patrolPost(body){
+    body.type = 'patrol'; body.auth = authToken();
+    return fetch(WEBAPP_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body), credentials:'omit'})
+      .then(function(r){ return r.text(); }).then(function(t){ return JSON.parse(t); });
+  }
+  function patrolInit(){
+    var el = document.getElementById('patrolAdmin'); if(!el) return;
+    if(VIEW !== 'dash' || !PERM || !PERM.admin){ el.style.display = 'none'; return; }
+    el.style.display = '';
+    if(PT.items === null && !PT.loading) patrolLoad('list'); else patrolRender();
+  }
+  function patrolLoad(action){
+    PT.loading = action; PT.err = ''; patrolRender();
+    patrolPost({action:action}).then(function(d){
+      PT.loading = false;
+      if(d && d.ok){ PT.items = d.items || []; PT.date = d.date || ''; PT.quota = d.quota; PT.sel = {}; PT.edit = {}; }
+      else { PT.err = (d && d.error) || '讀取失敗'; PT.items = PT.items || []; }
+      patrolRender();
+    }).catch(function(){ PT.loading = false; PT.err = '連線失敗，請稍後再試（後端可能尚未部署巡檢員）'; PT.items = PT.items || []; patrolRender(); });
+  }
+  var PT_CR = {'學分檢核':1, '未建立':1}, PT_WN = {'畢業條件':1, '異動理由':1, '久未更新':1};
+  function patrolRender(){
+    var el = document.getElementById('patrolAdmin'); if(!el || el.style.display === 'none') return;
+    var items = PT.items || [], kinds = {};
+    items.forEach(function(it){ (it.issues || []).forEach(function(x){ kinds[x.k] = (kinds[x.k] || 0) + 1; }); });
+    var list = items.filter(function(it){ return PT.only === 'all' || (it.issues || []).some(function(x){ return x.k === PT.only; }); });
+    var pending = list.filter(function(it){ return !it.sentAt && it.to; });
+    var h = '<div class="card"><div class="card-head"><h3>🔎 巡檢員</h3><span class="hint" style="margin:0;">' +
+      (PT.date ? '最近一次巡檢：' + escapeHtml(PT.date) + '・有待辦的系組 <b>' + items.length + '</b> 個' : '尚無巡檢紀錄') + '</span></div>' +
+      '<div class="hint" style="margin:0 0 6px;">每天早上自動檢查 ' + DRAFT_YEAR + ' 課程架構調整與課程盤點，並起草提醒信。<b>不會自動寄出</b>：請看過、修改後勾選，再按「寄出勾選的提醒」（收件人為權限名單中的學系帳號，副本寄給您）。只有教務處管理者看得到這一區。</div>' +
+      '<div class="fba-bar"><label>只看<select id="ptOnly"><option value="all">全部（' + items.length + '）</option>' +
+        Object.keys(kinds).map(function(k){ return '<option value="' + escapeHtml(k) + '"' + (PT.only === k ? ' selected' : '') + '>' + escapeHtml(k) + '（' + kinds[k] + '）</option>'; }).join('') + '</select></label>' +
+        '<button type="button" class="btn" id="ptRun" style="width:auto;padding:3px 10px;">立即巡檢</button>' +
+        '<button type="button" class="btn" id="ptAll" style="width:auto;padding:3px 10px;">全選未寄出</button>' +
+        '<button type="button" class="btn primary" id="ptSend" style="width:auto;padding:3px 12px;">寄出勾選的提醒（' + Object.keys(PT.sel).length + '）</button>' +
+        (PT.quota != null ? '<span class="hint" style="margin:0;">今日剩餘寄信額度 ' + PT.quota + ' 封</span>' : '') + '<span class="fba-msg" id="ptMsg"></span></div>';
+    if(PT.loading) h += '<div class="hint">' + (PT.loading === 'run' ? '巡檢中，約需 10–30 秒…' : '讀取中…') + '</div>';
+    if(PT.err) h += '<div class="hint" style="color:var(--critical);">' + escapeHtml(PT.err) + '</div>';
+    if(!PT.loading && !list.length && !PT.err) h += '<div class="hint">' + (items.length ? '這個類別沒有待辦。' : '目前沒有待辦。按「立即巡檢」可馬上檢查一次。') + '</div>';
+    h += list.map(function(it){
+      var i = items.indexOf(it);
+      return '<div class="pt-item' + (it.sentAt ? ' sent' : '') + '" data-pti="' + i + '"><div class="pt-head">' +
+        (it.sentAt || !it.to ? '<input type="checkbox" disabled>' : '<input type="checkbox" class="pt-ck"' + (PT.sel[i] ? ' checked' : '') + '>') +
+        '<b>' + escapeHtml(it.track) + '</b><span class="pt-tag">' + escapeHtml(it.status) + '</span>' +
+        (it.issues || []).map(function(x){ return '<span class="pt-tag ' + (PT_CR[x.k] ? 'cr' : PT_WN[x.k] ? 'wn' : '') + '">' + escapeHtml(x.k) + '</span>'; }).join('') +
+        (it.reminded ? '<span class="pt-tag wn">已提醒過 ' + it.reminded + ' 次</span>' : '') +
+        (it.sentAt ? '<span class="hint" style="margin:0;">✓ ' + escapeHtml(it.sentAt) + ' 已寄出（' + escapeHtml(it.sender || '') + '）</span>' : '') + '</div>' +
+        '<ol class="pt-iss">' + (it.issues || []).map(function(x){ return '<li>' + escapeHtml(x.t) + '</li>'; }).join('') + '</ol>' +
+        '<div class="fba-meta">收件人：' + (it.to ? escapeHtml(it.to.split(',').join('、')) : '<span style="color:var(--critical);">權限名單沒有這個系組的 G2 信箱，無法寄出</span>') + '</div>' +
+        (it.sentAt ? '' : '<details class="fba-rp"><summary>提醒信內容（可修改）</summary><textarea class="pt-txt" rows="10">' + escapeHtml(PT.edit[i] != null ? PT.edit[i] : it.letter) + '</textarea></details>') + '</div>';
+    }).join('') + '</div>';
+    el.innerHTML = h;
+    var msg = document.getElementById('ptMsg');
+    document.getElementById('ptOnly').onchange = function(e){ PT.only = e.target.value; patrolRender(); };
+    document.getElementById('ptRun').onclick = function(){ if(!PT.loading) patrolLoad('run'); };
+    document.getElementById('ptAll').onclick = function(){ list.forEach(function(it){ if(!it.sentAt && it.to) PT.sel[items.indexOf(it)] = 1; }); patrolRender(); };
+    Array.prototype.forEach.call(el.querySelectorAll('.pt-item'), function(box){
+      var i = Number(box.dataset.pti), ck = box.querySelector('.pt-ck'), ta = box.querySelector('.pt-txt');
+      if(ck) ck.onchange = function(){ if(ck.checked) PT.sel[i] = 1; else delete PT.sel[i]; var b = document.getElementById('ptSend'); if(b) b.textContent = '寄出勾選的提醒（' + Object.keys(PT.sel).length + '）'; };
+      if(ta) ta.oninput = function(){ PT.edit[i] = ta.value; };
+    });
+    document.getElementById('ptSend').onclick = function(){
+      var ids = Object.keys(PT.sel).map(Number).filter(function(i){ return items[i] && !items[i].sentAt && items[i].to; });
+      if(!ids.length){ msg.style.color = 'var(--critical)'; msg.textContent = '請先勾選要寄出的系組。'; return; }
+      askConfirm('寄出 ' + ids.length + ' 封提醒信？\n' + ids.map(function(i){ return '・' + items[i].track; }).join('\n') + '\n\n收件人為權限名單中的學系帳號，副本寄給您。', function(){
+        msg.style.color = 'var(--ink-2)'; msg.textContent = '寄送中…';
+        patrolPost({action:'send', items:ids.map(function(i){ return {row:items[i].row, id:items[i].id, text:PT.edit[i] != null ? PT.edit[i] : items[i].letter}; })}).then(function(d){
+          if(!d || !d.ok){ msg.style.color = 'var(--critical)'; msg.textContent = '✗ ' + ((d && d.error) || '寄送失敗'); return; }
+          var bad = (d.results || []).filter(function(r){ return !r.ok; });
+          toast('已寄出 ' + ((d.results || []).length - bad.length) + ' 封' + (bad.length ? '，' + bad.length + ' 封失敗' : ''));
+          if(bad.length) PT.err = '未寄出：' + bad.map(function(r){ return r.id + '（' + r.error + '）'; }).join('；');
+          patrolLoad('list');
+        }).catch(function(){ msg.style.color = 'var(--critical)'; msg.textContent = '✗ 連線失敗，請稍後再試'; });
+      }, '寄出');
+    };
   }
   // 網頁內的確認視窗：網站嵌在協作平台時，瀏覽器的 window.confirm 可能被擋掉（會直接當成「取消」），所以一律用這個
   var askLastBtn = null;
