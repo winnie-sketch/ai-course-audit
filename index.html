@@ -6139,6 +6139,11 @@
       if(!tree[c.college]){ tree[c.college] = {campus:c.campus, depts:{}}; order.push(c.college); }
       tree[c.college].depts[c.dept] = tracks;
     });
+    Object.keys(NEW_TRACKS).forEach(function(d){   // 116 新設系組（尚無開課資料）
+      var n = NEW_TRACKS[d];
+      if(!tree[n.college]){ tree[n.college] = {campus:n.campus, depts:{}}; order.push(n.college); }
+      if(!tree[n.college].depts[d]) tree[n.college].depts[d] = [d];
+    });
     return {tree:tree, order:order};
   }
   function hmTracks(dept){
