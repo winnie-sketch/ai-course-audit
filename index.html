@@ -151,6 +151,10 @@
   .hm-crumb select option, .pv-bar select option{color:#111;}
   .hm-path{margin-left:auto;color:#c9d3e3;font-size:12.5px;padding-bottom:10px;}
   .pv-bar .hint{color:#c9d3e3 !important;padding-bottom:10px;}
+  .pv-auth{margin-left:auto;align-self:center;display:flex;align-items:center;gap:10px;font-size:12.5px;color:#c9d3e3;}
+  .pv-auth button{padding:8px 14px;border-radius:9px;border:1px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.10);color:#fff;font:inherit;font-weight:700;cursor:pointer;}
+  .pv-auth button:hover{background:rgba(255,255,255,0.2);}
+  .pv-auth a{color:#9cc3ff;}
   .db-card{background:var(--surface-raised);border:1px solid var(--border);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);min-width:0;}
   .db-card h3{margin:0 0 8px;font-size:15px;color:var(--ink);}
   .db-kpi{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 12px;}
@@ -1520,8 +1524,9 @@
         }).catch(function(){});
     }, 2000);
   }
-  function g2Logout(){ try{ localStorage.removeItem(AUTH_KEY); }catch(e){} PERM = null; renderAuthBox(); updateReadOnlyBar(); }
+  function g2Logout(){ try{ localStorage.removeItem(AUTH_KEY); }catch(e){} PERM = null; renderAuthBox(); updateReadOnlyBar(); if(typeof fbAdminInit === 'function') fbAdminInit(); if(typeof patrolInit === 'function') patrolInit(); }
   function renderAuthBox(){
+    if(typeof pvAuthRender === 'function') pvAuthRender();
     var el = document.getElementById('authBox');
     if(!el) return;
     var a = readAuth();
@@ -1533,6 +1538,16 @@
     var b = document.getElementById('g2LoginBtn'); if(b) b.onclick = function(e){ if(e) e.preventDefault(); g2Login(); };
     var nt = document.getElementById('g2NewTabBtn'); if(nt) nt.onclick = openToolTab;
     var l = document.getElementById('g2LogoutLink'); if(l) l.onclick = function(e){ e.preventDefault(); g2Logout(); };
+  }
+  // 進度總覽（view=dash 嵌入頁沒有左側欄）：篩選列右側的登入／登出，管理者登入後才會出現巡檢員、意見回饋管理
+  function pvAuthRender(){
+    var el = document.getElementById('pvAuth'); if(!el) return;
+    var a = readAuth();
+    el.innerHTML = a
+      ? '<span class="pv-auth-who">已登入：' + String(a.email).replace(/[&<>"]/g, '') + (PERM ? (PERM.admin ? '（管理者）' : '') : '（確認權限中…）') + '</span><a href="#" id="pvLogout">登出</a>'
+      : '<button type="button" id="pvLogin">管理者登入</button>';
+    var b = document.getElementById('pvLogin'); if(b) b.onclick = function(e){ e.preventDefault(); g2Login(); };
+    var l = document.getElementById('pvLogout'); if(l) l.onclick = function(e){ e.preventDefault(); g2Logout(); };
   }
   // 未登入時的明顯提醒（不只 toast）：說明修改「還沒存到雲端」，並提供登入按鈕
   var LOGIN_MSG = '新增、修改、刪除都需要<b>先以實踐大學 G2 帳號登入</b>才能進行。未登入時無法編輯，也不會保留任何修改。';
@@ -6399,6 +6414,7 @@
     if(pvCol && !T.tree[pvCol]) pvCol = '';
     bar.innerHTML = '<label>學院<select id="pvCol"><option value="">全部</option>' + T.order.map(function(c){ return '<option' + (c === pvCol ? ' selected' : '') + '>' + escapeHtml(c) + '</option>'; }).join('') + '</select></label>';
     document.getElementById('pvCol').onchange = function(e){ pvCol = e.target.value; renderProgView(); };
+    bar.insertAdjacentHTML('beforeend', '<div id="pvAuth" class="pv-auth"></div>'); pvAuthRender();
     T.order.forEach(function(c){
       if(pvCol && c !== pvCol) return;
       Object.keys(T.tree[c].depts).sort().forEach(function(d){
