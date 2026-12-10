@@ -151,6 +151,8 @@
   .hm-crumb select option, .pv-bar select option{color:#111;}
   .hm-path{margin-left:auto;color:#c9d3e3;font-size:12.5px;padding-bottom:10px;}
   .pv-bar .hint{color:#c9d3e3 !important;padding-bottom:10px;}
+  #courseDetailCard.pg-ro #chefBox{display:none !important;}
+  #courseDetailCard.pg-ro .option-cards, #courseDetailCard.pg-ro .level-btn, #courseDetailCard.pg-ro textarea:not([data-view]), #courseDetailCard.pg-ro input:not([data-view]){pointer-events:none;opacity:.75;}
   .pv-auth{margin-left:auto;align-self:center;display:flex;align-items:center;gap:10px;font-size:12.5px;color:#c9d3e3;}
   .pv-auth button{padding:8px 14px;border-radius:9px;border:1px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.10);color:#fff;font:inherit;font-weight:700;cursor:pointer;}
   .pv-auth button:hover{background:rgba(255,255,255,0.2);}
@@ -2096,6 +2098,7 @@
     COURSES.forEach(function(c){ if(c.academicYear === year && c.college === college && c.campus === campus) depts.add(c.dept); });
     Object.keys(NEW_TRACKS).forEach(function(d){ if(NEW_TRACKS[d].campus === campus && NEW_TRACKS[d].college === college) depts.add(d); });
     Array.from(depts).sort().forEach(function(dept){ deptSel.appendChild(new Option(dept, dept)); });
+    if(college !== '共同課程委員會'){ Array.prototype.slice.call(deptSel.options).forEach(function(o){ if(o.value === college) deptSel.removeChild(o); }); deptSel.insertBefore(new Option(college + '（學院開課・學分學程）', college), deptSel.options[1] || null); }
     if(college === '共同課程委員會' && COMMON_DEPT[campus]) deptSel.insertBefore(new Option(COMMON_DEPT[campus], COMMON_DEPT[campus]), deptSel.options[1] || null);   // 共同課程（學分說明、標註）
   }
 
@@ -2312,6 +2315,8 @@
     document.getElementById('saveDraftBtn').textContent = '儲存草稿';
     document.getElementById('markDoneBtn').textContent = '標記完成';
     document.getElementById('saveDraftBtn').disabled = document.getElementById('markDoneBtn').disabled = false;
+    document.getElementById('saveDraftBtn').style.display = document.getElementById('markDoneBtn').style.display = '';
+    document.getElementById('courseDetailCard').classList.remove('pg-ro');
     var tsm0 = document.getElementById('tagSaveMsg'); if(tsm0) tsm0.style.display = 'none';
     currentCourseId = id;
     var c = COURSES.find(function(x){ return x.id === id; });
@@ -3462,6 +3467,7 @@
       var toObj = function(h, rows){ return rows.map(function(r){ var o = {}; h.forEach(function(k,i){ o[k] = r[i]; }); return o; }); };
       PLAN_DATA = {rows:toObj(d.planHeaders, d.plans), rules:toObj(d.ruleHeaders, d.rules)};
       PLAN_DATA.rows = PLAN_DATA.rows.concat(commonPlanRows('臺北校區', DRAFT_BASE), commonPlanRows('高雄校區', DRAFT_BASE));   // 共同課程（115 學分說明）
+      progApply(); if(!progLoadState) loadPrograms();   // 學分學程
       planLoadState = 'ok';
       renderHomeMap();
       applyDeptMode();
@@ -3485,6 +3491,7 @@
       if((d === currentDept || d.indexOf(currentDept) === 0) && !seen[d]){ seen[d] = 1; out.push(d); }
     });
     if(NEW_TRACKS[currentDept] && !seen[currentDept]) out.push(currentDept);
+    var pt = currentDept + PROG_SUFFIX; if(!seen[pt] && progShowFor(currentDept)) out.push(pt);   // 學分學程（主辦單位）
     return out.sort();
   }
   function planYears(track){
@@ -3576,7 +3583,7 @@
   function renderDeptTabs(){
     var box = document.getElementById('deptContent');
     if(!box) return;
-    var compOk = isPlanMode(), prev = deptTab;
+    var compOk = isPlanMode() && planTracks().some(function(t){ return !isProgTrack(t); }), prev = deptTab;
     deptTab = ((deptTabWant === 'comp' || deptTabWant === 'draft') && !compOk) ? 'main' : deptTabWant;
     if(prev !== deptTab && deptTab === 'draft') setTimeout(renderDraftCard, 0);
     if(prev !== deptTab && deptTab === 'coach') setTimeout(renderCoach, 0);
@@ -3671,6 +3678,189 @@
   }
   function indCourses(){ return isPlanMode() ? planPseudoCourses(false) : deptCourses(); }
 
+  /* ---------- 學分學程：主辦單位維護課程清單；學系課程沿用學系標註，學院／學程自開課程由主辦單位標註 ---------- */
+  var PROG_SUFFIX = '｜學分學程';
+  var PROGRAMS = [], progLoadState = '', PGE = {edit:null, q:'', msg:''};
+  function isProgTrack(t){ return String(t || '').slice(-PROG_SUFFIX.length) === PROG_SUFFIX; }
+  function progHostOf(t){ return String(t || '').slice(0, -PROG_SUFFIX.length); }
+  var _pgCol = {n:-1, set:{}};
+  function isCollegeName(d){ if(_pgCol.n !== COURSES.length){ _pgCol = {n:COURSES.length, set:{}}; COURSES.forEach(function(c){ if(c.college) _pgCol.set[c.college] = 1; }); } return !!d && d !== '共同課程委員會' && !!_pgCol.set[d]; }
+  // 學科代碼 → 擁有它的學系系組（四年計畫表，不含共同課程與學程）
+  var PROG_OWNER = {};
+  function progOwnerOf(code){ return PROG_OWNER[code] || ''; }
+  function progApply(){
+    if(!PLAN_DATA) return;
+    PLAN_DATA.rows = PLAN_DATA.rows.filter(function(r){ return !r._prog; });
+    PROG_OWNER = {};
+    PLAN_DATA.rows.forEach(function(r){ var c = r['學科代碼']; if(c && !r._common && !PROG_OWNER[c]) PROG_OWNER[c] = r['系所']; });
+    var add = [], seen = {};
+    PROGRAMS.forEach(function(p){
+      var track = p.host + PROG_SUFFIX;
+      (p.courses || []).forEach(function(c){
+        var k = track + '|' + c.code;
+        if(seen[k]){ seen[k]._prog.push(p.name); return; }
+        [DRAFT_BASE, DRAFT_YEAR].forEach(function(y, i){
+          var row = {'入學學年度':y, '學院':p.college || '', '系所':track, '類別':c.cat === '必' ? '系必' : '系選', '年級':'1', '學期':'上',
+            '科目名稱':c.name, '學科簡碼':'', '學分':String(c.credits || 0), '半全':'半', '學科代碼':c.code, '上下對開':'Y',
+            '共同外系':PROG_OWNER[c.code] ? 'Y' : '', '新增':'', '修改':'', _prog:[p.name], _owner:PROG_OWNER[c.code] || '', _unit:c.unit || ''};
+          if(i === 0) seen[k] = row; else row._prog = seen[k]._prog;
+          add.push(row);
+        });
+      });
+    });
+    PLAN_DATA.rows = PLAN_DATA.rows.concat(add);
+  }
+  function loadPrograms(){
+    if(!WEBAPP_URL || progLoadState === 'loading') return;
+    progLoadState = 'loading';
+    var ok = function(d){
+      progLoadState = 'ok'; PROGRAMS = (d && d.items) || [];
+      progApply();
+      if(planLoadState === 'ok'){ applyDeptMode(); if(currentDept) renderCurrentScope(); }
+    };
+    var fail = function(){ progLoadState = 'error'; };
+    fetch(WEBAPP_URL + (WEBAPP_URL.indexOf('?') < 0 ? '?' : '&') + 'type=programs', {credentials:'omit'})
+      .then(function(r){ return r.text(); }).then(function(t){ ok(JSON.parse(t)); }).catch(function(){ jsonp('type=programs', ok, fail, 30000); });
+  }
+  function progPost(body){
+    body.type = 'program'; body.dept = body.host; body.auth = authToken();
+    return fetch(WEBAPP_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body), credentials:'omit'})
+      .then(function(r){ return r.text(); }).then(function(t){ return JSON.parse(t); });
+  }
+  // 學程軌道要不要出現在這個系所：已有學程、或是學院（學院開課）、或登入者可編輯此單位
+  function progShowFor(dept){
+    if(!dept || isCommonDept(dept)) return false;
+    if(PROGRAMS.some(function(p){ return p.host === dept; })) return true;
+    if(isCollegeName(dept)) return true;
+    return !!(authToken() && PERM && (PERM.admin || (PERM.depts || []).some(function(a){ return dept === a; })));
+  }
+  function progSearch(q){
+    q = String(q || '').trim().toLowerCase();
+    if(q.length < 2) return [];
+    var hits = {}, order = [];
+    var put = function(code, name, unit, term){
+      if(!code) return;
+      var h = hits[code];
+      if(!h){ h = hits[code] = {code:code, name:name, unit:unit, term:term || '', owner:progOwnerOf(code)}; order.push(code); }
+      else if(term && term > h.term){ h.term = term; h.unit = unit || h.unit; }
+    };
+    PLAN_DATA.rows.forEach(function(r){
+      if(r._prog || r._common) return;
+      var c = r['學科代碼'], n = String(r['科目名稱'] || '').replace(/^[A-Z0-9]{5}-/, '');
+      if(c && (n.toLowerCase().indexOf(q) >= 0 || c.toLowerCase().indexOf(q) >= 0)) put(c, n, r['系所'], '');
+    });
+    COURSES.forEach(function(c){
+      var code = String(c.code || '').slice(1, 7), n = String(c.name || '');
+      if(code && (n.toLowerCase().indexOf(q) >= 0 || String(c.code || '').toLowerCase().indexOf(q) >= 0)) put(code, n, c.dept, c.academicYear + (String(c.term || '').charAt(0) || ''));
+    });
+    return order.slice(0, 40).map(function(k){ return hits[k]; });
+  }
+  function progStatus(code){
+    var o = progOwnerOf(code), lab = tagStatusLabel(code);
+    return o ? '由「' + o + '」標註・' + lab : '本單位標註・' + lab;
+  }
+  function renderProgPlan(el, tracks){
+    var track = planSel.track, host = progHostOf(track), can = authToken() && canEditDept(host);
+    var years = planYears(track);
+    planSel.year = years.indexOf(DRAFT_YEAR) >= 0 ? DRAFT_YEAR : (years[0] || DRAFT_YEAR);
+    ensureTagView();
+    var mine = PROGRAMS.filter(function(p){ return p.host === host; });
+    var h = '';
+    if(tracks.length > 1) h += '<div class="pl-bar"><div class="chip-toggle" id="planTrackSel">' + tracks.map(function(t){
+      return '<button data-val="' + escapeHtml(t) + '" class="' + (t === track ? 'active' : '') + '">' + escapeHtml(t.replace(currentDept, '') || t) + '</button>'; }).join('') + '</div></div>';
+    h += '<div class="pl-sum">' + escapeHtml(track) + '・' + mine.length + ' 個學程</div>' +
+      '<div class="tag-note" style="margin:0 0 8px;">學程裡<b>學系四年計畫表上的課</b>直接沿用學系的 AI 能力標註（學系修改後自動同步，這裡只能查看）；<b>學院或學程自己開的課</b>由「' + escapeHtml(host) + '」在這裡點科目標註。</div>';
+    if(!mine.length) h += '<div class="hint">尚未建立學分學程。' + (can ? '請按下方「＋ 新增學程」。' : '主辦單位以 G2 帳號登入後即可新增。') + '</div>';
+    mine.forEach(function(p){
+      h += '<div class="card" style="margin:10px 0;padding:12px 14px;"><div class="card-head" style="margin-bottom:6px;"><h3 style="font-size:15px;">' + escapeHtml(p.name) + '</h3>' +
+        '<span class="hint" style="margin:0;">' + (p.courses || []).length + ' 門課' + (p.updatedAt ? '・更新 ' + escapeHtml(p.updatedAt) : '') + '</span>' +
+        (can ? '<button type="button" class="btn pg-edit" data-id="' + escapeHtml(p.id) + '" style="width:auto;padding:2px 10px;margin-left:auto;">修改</button>' : '') + '</div>' +
+        (p.note ? '<div class="hint" style="margin:0 0 6px;">' + escapeHtml(p.note) + '</div>' : '') +
+        '<div class="table-wrap" style="max-height:none;"><table><thead><tr><th>科目</th><th>學科代碼</th><th>開課單位</th><th>必選</th><th>學分</th><th>AI 能力標註</th></tr></thead><tbody>' +
+        (p.courses || []).map(function(c){
+          var k = tagKind(c.code);
+          return '<tr><td><span class="pl-sub click tg-' + k + (currentSubject === c.code ? ' sel' : '') + '" data-code="' + escapeHtml(c.code) + '" title="點一下查看／標註">' + escapeHtml(c.name) + '</span></td>' +
+            '<td>' + escapeHtml(c.code) + '</td><td>' + escapeHtml(c.unit || '') + '</td><td>' + (c.cat === '必' ? '必修' : '選修') + '</td><td>' + escapeHtml(String(c.credits || '')) + '</td>' +
+            '<td style="white-space:normal;">' + escapeHtml(progStatus(c.code)) + '</td></tr>';
+        }).join('') + '</tbody></table></div></div>';
+    });
+    if(can && !PGE.edit) h += '<div style="margin:8px 0;"><button type="button" class="btn primary" id="pgNew" style="width:auto;">＋ 新增學程</button></div>';
+    if(can && PGE.edit) h += progEditorHtml();
+    el.innerHTML = h;
+    Array.prototype.forEach.call(el.querySelectorAll('#planTrackSel button'), function(b){
+      b.addEventListener('click', function(){ planSel.track = b.dataset.val; PGE.edit = null; renderPlanCard(); renderPlanRadar(); renderPlanProgress(); });
+    });
+    Array.prototype.forEach.call(el.querySelectorAll('.pl-sub.click'), function(s){ s.addEventListener('click', function(){ openSubject(s.dataset.code); }); });
+    Array.prototype.forEach.call(el.querySelectorAll('.pg-edit'), function(b){ b.onclick = function(){
+      var p = mine.filter(function(x){ return x.id === b.dataset.id; })[0]; if(!p) return;
+      PGE.edit = JSON.parse(JSON.stringify(p)); PGE.q = ''; PGE.msg = ''; renderPlanCard(); }; });
+    var nb = document.getElementById('pgNew');
+    if(nb) nb.onclick = function(){ PGE.edit = {id:'', name:'', note:'', courses:[]}; PGE.q = ''; PGE.msg = ''; renderPlanCard(); };
+    if(can && PGE.edit) bindProgEditor(host);
+  }
+  function progEditorHtml(){
+    var E = PGE.edit, res = progSearch(PGE.q);
+    return '<div class="card" id="pgEditor" style="margin:12px 0;padding:14px;border:2px solid var(--accent, #9a5b13);">' +
+      '<div class="card-head"><h3 style="font-size:15px;">' + (E.id ? '修改學程' : '新增學程') + '</h3></div>' +
+      '<label class="hint" style="display:block;margin:0 0 4px;">學程名稱</label><input type="text" id="pgName" value="' + escapeHtml(E.name) + '" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--border);font:inherit;">' +
+      '<label class="hint" style="display:block;margin:10px 0 4px;">說明（選填，例如修畢條件）</label><textarea id="pgNote" rows="2" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--border);font:inherit;">' + escapeHtml(E.note || '') + '</textarea>' +
+      '<div class="hint" style="margin:12px 0 4px;"><b>學程課程</b>（' + E.courses.length + ' 門）</div>' +
+      (E.courses.length ? '<div class="table-wrap" style="max-height:none;"><table><thead><tr><th>科目</th><th>學科代碼</th><th>開課單位</th><th>必選</th><th>學分</th><th></th></tr></thead><tbody>' +
+        E.courses.map(function(c, i){
+          return '<tr><td>' + escapeHtml(c.name) + (progOwnerOf(c.code) ? '<div class="hint" style="margin:0;font-size:11px;">學系課程：標註沿用「' + escapeHtml(progOwnerOf(c.code)) + '」</div>' : '') + '</td><td>' + escapeHtml(c.code) + '</td><td>' + escapeHtml(c.unit || '') + '</td>' +
+            '<td><select class="pg-cat" data-i="' + i + '"><option value="選"' + (c.cat !== '必' ? ' selected' : '') + '>選修</option><option value="必"' + (c.cat === '必' ? ' selected' : '') + '>必修</option></select></td>' +
+            '<td><input type="number" class="pg-cr" data-i="' + i + '" min="0" max="20" value="' + escapeHtml(String(c.credits || 0)) + '" style="width:56px;"></td>' +
+            '<td><button type="button" class="btn pg-del" data-i="' + i + '" style="width:auto;padding:1px 8px;">✕</button></td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="hint">還沒有課程，請用下方搜尋加入。</div>') +
+      '<div class="hint" style="margin:12px 0 4px;"><b>加入課程</b>：輸入課名或課號（全校開課資料與四年計畫表）</div>' +
+      '<input type="search" id="pgQ" value="' + escapeHtml(PGE.q) + '" placeholder="例如：雲計算、生成式AI、A28307102" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--border);font:inherit;">' +
+      '<div id="pgRes" style="margin-top:6px;">' + (PGE.q.trim().length < 2 ? '' : (res.length ? res.map(function(r){
+        var have = E.courses.some(function(c){ return c.code === r.code; });
+        return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--border);">' +
+          '<button type="button" class="btn pg-add" data-code="' + escapeHtml(r.code) + '" style="width:auto;padding:1px 10px;"' + (have ? ' disabled' : '') + '>' + (have ? '已加入' : '＋ 加入') + '</button>' +
+          '<span><b>' + escapeHtml(r.name) + '</b>（' + escapeHtml(r.code) + '）<span class="hint" style="margin:0;">' + escapeHtml(r.unit || '') + (r.term ? '・最近開課 ' + escapeHtml(r.term) : '') + (r.owner ? '・學系課程，標註沿用學系' : '・學院／學程自開，由本單位標註') + '</span></span></div>';
+      }).join('') : '<div class="hint">找不到符合的課程。</div>')) + '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center;"><button type="button" class="btn primary" id="pgSave" style="width:auto;">儲存學程</button>' +
+      '<button type="button" class="btn" id="pgCancel" style="width:auto;">取消</button>' +
+      (E.id ? '<button type="button" class="btn" id="pgDelete" style="width:auto;margin-left:auto;color:var(--critical);">刪除學程</button>' : '') +
+      '<span class="hint" id="pgMsg" style="margin:0;">' + escapeHtml(PGE.msg || '') + '</span></div></div>';
+  }
+  function bindProgEditor(host){
+    var E = PGE.edit, msg = document.getElementById('pgMsg');
+    var keep = function(){ var n = document.getElementById('pgName'), t = document.getElementById('pgNote'); if(n) E.name = n.value; if(t) E.note = t.value; };
+    var redraw = function(focusQ){ keep(); renderPlanCard(); if(focusQ){ var q = document.getElementById('pgQ'); if(q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } } };
+    var qT = null, q = document.getElementById('pgQ');
+    if(q) q.oninput = function(){ PGE.q = q.value; clearTimeout(qT); qT = setTimeout(function(){ redraw(true); }, 350); };
+    Array.prototype.forEach.call(document.querySelectorAll('.pg-add'), function(b){ b.onclick = function(){
+      var r = progSearch(PGE.q).filter(function(x){ return x.code === b.dataset.code; })[0]; if(!r) return;
+      var pr = PLAN_DATA.rows.filter(function(x){ return x['學科代碼'] === r.code && !x._prog; })[0];
+      var cr = pr ? Number(pr['學分']) || 0 : 0;
+      if(!cr){ var oc = COURSES.filter(function(c){ return String(c.code || '').slice(1, 7) === r.code; })[0]; if(oc) cr = Number(oc.credits) || 0; }
+      E.courses.push({code:r.code, name:r.name, unit:r.unit || '', cat:'選', credits:cr}); redraw(true); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('.pg-del'), function(b){ b.onclick = function(){ E.courses.splice(Number(b.dataset.i), 1); redraw(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('.pg-cat'), function(s){ s.onchange = function(){ E.courses[Number(s.dataset.i)].cat = s.value; }; });
+    Array.prototype.forEach.call(document.querySelectorAll('.pg-cr'), function(s){ s.oninput = function(){ E.courses[Number(s.dataset.i)].credits = Number(s.value) || 0; }; });
+    document.getElementById('pgCancel').onclick = function(){ PGE.edit = null; renderPlanCard(); };
+    var after = function(d, okText){
+      if(!d || !d.ok){ msg.style.color = 'var(--critical)'; msg.textContent = '✗ ' + ((d && d.error) || '儲存失敗'); return; }
+      toast(okText); PGE.edit = null; progLoadState = ''; loadPrograms();
+    };
+    document.getElementById('pgSave').onclick = function(){
+      keep();
+      if(!String(E.name || '').trim()){ msg.style.color = 'var(--critical)'; msg.textContent = '請填學程名稱'; return; }
+      if(!authToken()){ needLogin(); return; }
+      msg.style.color = 'var(--ink-2)'; msg.textContent = '儲存中…';
+      progPost({action:'save', id:E.id, host:host, campus:campusSel ? campusSel.value : '', college:collegeSel ? collegeSel.value : '', name:E.name.trim(), note:E.note || '', courses:E.courses})
+        .then(function(d){ after(d, '學程已儲存'); }).catch(function(){ msg.style.color = 'var(--critical)'; msg.textContent = '✗ 連線失敗，請稍後再試'; });
+    };
+    var del = document.getElementById('pgDelete');
+    if(del) del.onclick = function(){
+      askConfirm('刪除學程「' + E.name + '」？\n課程的 AI 能力標註不會被刪除。', function(){
+        msg.style.color = 'var(--ink-2)'; msg.textContent = '刪除中…';
+        progPost({action:'delete', id:E.id, host:host}).then(function(d){ after(d, '學程已刪除'); }).catch(function(){ msg.style.color = 'var(--critical)'; msg.textContent = '✗ 連線失敗，請稍後再試'; });
+      }, '刪除');
+    };
+  }
   function renderPlanCard(){
     try{ renderTasteCard(); }catch(e){}
     var el = document.getElementById('planBody');
@@ -3683,7 +3873,8 @@
     var tracks = planTracks();
     if(!tracks.length){ el.innerHTML = '<div class="hint">尚未匯入本系的課程計畫表。</div>'; return; }
     if(tracks.indexOf(planSel.track) < 0) planSel.track = tracks[0];
-    tracks.forEach(function(t){ loadDraft(t); });
+    if(isProgTrack(planSel.track)){ renderProgPlan(el, tracks); return; }
+    tracks.forEach(function(t){ if(!isProgTrack(t)) loadDraft(t); });
     var years = planYears(planSel.track);
     if(years.indexOf(planSel.year) < 0) planSel.year = years[0];
     ensureTagView();
@@ -3764,6 +3955,7 @@
     var seen = {}, out = [];
     planRows(planSel.track, planSel.year).forEach(function(r){
       if(r['類別'] === '校必') return;  // 校訂必修由通識中心標註，不列入學系標註
+      if(r._prog && r._owner) return;  // 學分學程中的學系課程：由學系標註
       var c = r['學科代碼']; if(c && !seen[c]){ seen[c] = 1; out.push({code:c, req:r['類別'] !== '系選'}); }
     });
     out.forEach(function(x){ if(planRows(planSel.track, planSel.year).some(function(r){ return r['學科代碼'] === x.code && r['類別'] !== '系選'; })) x.req = true; });
@@ -3920,6 +4112,10 @@
         (k === 'conf' ? '<b>各次盤點結果不同</b>，' : '') + '請確認或修正後按「確認標註」。';
       note.style.display = 'block';
     } else { note.style.display = 'none'; }
+    var roOwner = isProgTrack(planSel.track) ? progOwnerOf(code) : '';
+    if(roOwner){ note.className = 'tag-note'; note.innerHTML = '這門課在「<b>' + escapeHtml(roOwner) + '</b>」的四年課程計畫表裡，AI 能力標註由學系負責；學系修改後這裡會自動同步，學程不需另外標註。'; note.style.display = 'block'; }
+    document.getElementById('saveDraftBtn').style.display = document.getElementById('markDoneBtn').style.display = roOwner ? 'none' : '';
+    card.classList.toggle('pg-ro', !!roOwner);
     document.getElementById('saveDraftBtn').textContent = '儲存草稿';
     document.getElementById('markDoneBtn').textContent = '確認標註';
     tagSaveBusy(false); var tsm = document.getElementById('tagSaveMsg'); if(tsm){ tsm.style.display = 'none'; tsm.innerHTML = ''; }
@@ -4724,7 +4920,7 @@
         }).join('');
       })() + '</select>' +
       '</div>' +
-      (isPlanMode() && planSel.track ? coachGridHtml(planSel.track) : '') + '</div>';
+      (isPlanMode() && planSel.track && !isProgTrack(planSel.track) ? coachGridHtml(planSel.track) : '') + '</div>';
     if(coach.code){
       var prevs = SYLDB[coach.code];
       h += '<div class="coach-step" id="coStart"><b>①-2 選起點</b><div class="hint" style="margin:2px 0 6px;">不用先到學校系統拷貝或下載空白檔，這裡直接幫你準備好；最後下載的檔案就能上傳學校系統。</div>' +
@@ -5506,6 +5702,7 @@
     var nb = document.getElementById('tagNextBtn'); if(nb) nb.onclick = function(){ openSubject(nx); };
   }
   function saveSubject(code, rec, status){
+    if(isProgTrack(planSel.track) && progOwnerOf(code)){ toast('這門課由「' + progOwnerOf(code) + '」標註，學程不需另外標註'); return; }
     if(!authToken()){ needLogin('tag'); return; }
     tagSaveBusy(true, status);
     var tsm = document.getElementById('tagSaveMsg'); if(tsm){ tsm.style.display = 'block'; tsm.style.color = 'var(--ink-2)'; tsm.textContent = '存檔中…（約需幾秒）'; }
@@ -5583,7 +5780,7 @@
     if(n(r.total) == null) return null;
     return n(r.total) - ['school','interest','college','dept','group'].reduce(function(a, k){ return a + (n(r[k]) || 0); }, 0);
   }
-  function draftTrack(){ var t = planTracks(); return t.indexOf(planSel.track) >= 0 ? planSel.track : (t[0] || ''); }
+  function draftTrack(){ var t = planTracks().filter(function(x){ return !isProgTrack(x); }); return t.indexOf(planSel.track) >= 0 ? planSel.track : (t[0] || ''); }
   function draftKey(track){ return DRAFT_YEAR + '||' + (track || draftTrack()); }
   function draftOf(track){ return DRAFTS[draftKey(track)]; }
   function parseRules(txt){
@@ -5993,7 +6190,7 @@
         var seen = {}, hits = [];
         PLAN_DATA.rows.forEach(function(r){
           var k = r['學科代碼'] || r['科目名稱'];
-          if(seen[k]) return;
+          if(seen[k] || r._prog) return;
           if(String(r['科目名稱']).toLowerCase().indexOf(q) < 0 && String(r['學科簡碼'] || '').toLowerCase().indexOf(q) < 0) return;
           seen[k] = 1; hits.push(r);
         });
@@ -6323,7 +6520,7 @@
   function hmTracks(dept){
     if(!PLAN_DATA) return [];
     var seen = {}, out = [];
-    PLAN_DATA.rows.forEach(function(r){ var d = r['系所']; if(d && d.indexOf(dept) === 0 && !seen[d]){ seen[d] = 1; out.push(d); } });
+    PLAN_DATA.rows.forEach(function(r){ var d = r['系所']; if(d && !isProgTrack(d) && d.indexOf(dept) === 0 && !seen[d]){ seen[d] = 1; out.push(d); } });
     return out.sort();
   }
   function hmStats(tracks, catOnly){
