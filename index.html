@@ -1947,7 +1947,8 @@
         (it.issues || []).map(function(x){ return '<span class="pt-tag ' + (PT_CR[x.k] ? 'cr' : PT_WN[x.k] ? 'wn' : '') + '">' + escapeHtml(x.k) + '</span>'; }).join('') +
         (it.reminded ? '<span class="pt-tag wn">已提醒過 ' + it.reminded + ' 次</span>' : '') +
         (it.sentAt ? '<span class="hint" style="margin:0;">✓ ' + escapeHtml(it.sentAt) + ' 已寄出（' + escapeHtml(it.sender || '') + '）</span>' : '') + '</div>' +
-        '<ol class="pt-iss">' + (it.issues || []).map(function(x){ return '<li>' + escapeHtml(x.t) + '</li>'; }).join('') + '</ol>' +
+        '<ol class="pt-iss">' + (it.issues || []).map(function(x){ return '<li>' + escapeHtml(x.t) +
+          (!it.sentAt && x.k === '學分檢核' && x.t.indexOf('60%') >= 0 ? ' <button type="button" class="btn pt-ok60" style="width:auto;padding:1px 8px;font-size:12px;">已開會核可 60%</button>' : '') + '</li>'; }).join('') + '</ol>' +
         '<div class="fba-meta">收件人：' + (it.to ? escapeHtml(it.to.split(',').join('、')) : '<span style="color:var(--critical);">權限名單沒有這個系組的 G2 信箱，無法寄出</span>') + '</div>' +
         (it.sentAt ? '' : '<details class="fba-rp"><summary>提醒信內容（可修改）</summary><textarea class="pt-txt" rows="10">' + escapeHtml(PT.edit[i] != null ? PT.edit[i] : it.letter) + '</textarea></details>') + '</div>';
     }).join('') + '</div>';
@@ -1960,6 +1961,19 @@
       var i = Number(box.dataset.pti), ck = box.querySelector('.pt-ck'), ta = box.querySelector('.pt-txt');
       if(ck) ck.onchange = function(){ if(ck.checked) PT.sel[i] = 1; else delete PT.sel[i]; var b = document.getElementById('ptSend'); if(b) b.textContent = '寄出勾選的提醒（' + Object.keys(PT.sel).length + '）'; };
       if(ta) ta.oninput = function(){ PT.edit[i] = ta.value; };
+      var ok = box.querySelector('.pt-ok60');
+      if(ok) ok.onclick = function(){
+        var it = items[i];
+        askConfirm(it.track + '：院訂必修＋系訂必修＋專業選修最低超過畢業學分 60%，確定已開會核可？\n\n核可後巡檢員不再檢核這一項（網站也顯示「已開會核可」）；若學系之後再增加，會恢復檢核。', function(){
+          msg.style.color = 'var(--ink-2)'; msg.textContent = '核可中…';
+          patrolPost({action:'ok60', row:it.row, id:it.id}).then(function(d){
+            if(!d || !d.ok){ msg.style.color = 'var(--critical)'; msg.textContent = '✗ ' + ((d && d.error) || '核可失敗'); return; }
+            toast(d.track + '：60% 已核可（' + d.pro + '／上限 ' + d.cap + '）');
+            delete DRAFTS[DRAFT_YEAR + '||' + d.track]; if(typeof hmSoon === 'function') hmSoon();
+            patrolLoad('list');
+          }).catch(function(){ msg.style.color = 'var(--critical)'; msg.textContent = '✗ 連線失敗，請稍後再試'; });
+        }, '核可');
+      };
     });
     document.getElementById('ptSend').onclick = function(){
       var ids = Object.keys(PT.sel).map(Number).filter(function(i){ return items[i] && !items[i].sentAt && items[i].to; });
@@ -5628,7 +5642,61 @@
   function draftChange(fn){ draftSnapshot(); fn(); draftSave(); renderDraftCard(); }
   function drCatOrder(c){ var i = DR_CATS.indexOf(c); return i < 0 ? 9 : i; }
   // 學分加總（上下對開同一科目只算一次）
-  function draftSums(courses){
+  function ALT_key(s) { return String(s || '').replace(/^\s*[（(]實[)）]\s*/, '').replace(/（/g, '(').replace(/）/g, ')').replace(/[～]/g, '~').replace(/\s/g, ''); }
+  function ALT_fam(s) {
+    var k = ALT_key(s).replace(/\([0-9一二三四五六七八九十]+\)[~\-－至到]\(?[0-9一二三四五六七八九十]+\)?$/, ''), p;
+    do { p = k; k = k.replace(/\([0-9一二三四五六七八九十]+\)$/, ''); } while (k !== p);
+    return k;
+  }
+  // 從畢業條件說明文字讀出「擇一／替代」：回傳 [{cat, extra, names}]；extra＝該類別多算的學分（只保留學分最高的一組）
+  // 1) 句中有「擇一、任選其一、二擇一、二選一」等字樣：句中出現的每個科目（「」括起來，或直接寫課名）各為一組
+  // 2) 同一句以「；」分成兩段，一段寫「必修」、另一段寫「列為選修」（例如某主修學生的替代科目）：兩段各為一組
+  function ALT_groups(courses, text) {
+    var REQ = { '校必': 1, '院必': 1, '系必': 1 }, fams = {}, names = [];
+    (courses || []).forEach(function (c) {
+      if (c.del || !REQ[c.cat]) return;
+      var f = ALT_fam(c.name), e = ALT_key(c.name);
+      if (f.length >= 2) (fams['F:' + f] = fams['F:' + f] || []).push(c);
+      (fams['E:' + e] = fams['E:' + e] || []).push(c);
+    });
+    Object.keys(fams).forEach(function (k) { if (k.charAt(0) === 'F') names.push(k.slice(2)); });
+    names.sort(function (a, b) { return b.length - a.length; });
+    var uniq = function (a) { var o = []; a.forEach(function (x) { if (o.indexOf(x) < 0) o.push(x); }); return o; };
+    var find = function (s) {
+      var q = [], m, re = /「([^」]+)」/g;
+      while ((m = re.exec(s))) { var e = 'E:' + ALT_key(m[1]), f = 'F:' + ALT_fam(m[1]); if (fams[e]) q.push(e); else if (fams[f]) q.push(f); else q.push(''); }
+      if (q.length) return uniq(q.filter(String));
+      var w = ALT_key(s), out = [];
+      names.forEach(function (f) { if (w.indexOf(f) >= 0) { out.push('F:' + f); w = w.split(f).join('\u0000'); } });
+      return out;
+    };
+    var groups = [];
+    String(text || '').split(/\n/).forEach(function (line) {
+      var opts = [];
+      if (/擇一|擇其一|選其一|二擇|二選|選一/.test(line)) find(line).forEach(function (f) { opts.push([f]); });
+      else if (/必修/.test(line) && /選修/.test(line) && line.indexOf('「') >= 0) {
+        var A = [], B = [];
+        line.split(/[；;]/).forEach(function (cl) { var fs = find(cl); if (!fs.length) return; if (/選修/.test(cl)) B = B.concat(fs); else if (/必修/.test(cl)) A = A.concat(fs); });
+        if (A.length && B.length) opts = [A, B];
+      }
+      if (opts.length < 2) return;
+      Object.keys(REQ).forEach(function (cat) {
+        var seen = {}, tot = 0, best = 0, used = [];
+        opts.forEach(function (o) {
+          var cr = 0, hit = false;
+          o.forEach(function (f) { (fams[f] || []).forEach(function (c) { if (c.cat !== cat) return; hit = true; cr += Number(c.credits) || 0; var k = c.id || (c.name + c.grade + c.sem); if (!seen[k]) { seen[k] = 1; tot += Number(c.credits) || 0; } }); });
+          if (hit) { used.push(o.map(function (t) { return t.slice(2); }).join('＋')); if (cr > best) best = cr; }
+        });
+        if (used.length >= 2 && tot > best) groups.push({ cat: cat, extra: tot - best, names: used });
+      });
+    });
+    return groups;
+  }
+  function draftAltGroups(data, track){
+    var txt = ['intern', 'college', 'deptc'].map(function(k){ return draftText(data, track || '', k) || ''; }).join('\n');
+    return ALT_groups(data.courses, txt);
+  }
+  function draftSums(courses, groups){
     var s = {'校必':0, '院必':0, '系必':0, '系選':0}, seen = {};
     courses.forEach(function(c){
       if(c.del) return;
@@ -5636,18 +5704,21 @@
       if(c.dual){ if(seen[k]) return; seen[k] = 1; }
       s[c.cat] = (s[c.cat] || 0) + (Number(c.credits) || 0);
     });
+    (groups || []).forEach(function(g){ s[g.cat] -= g.extra; });
     return s;
   }
-  function draftChecks(data){
-    var s = draftSums(data.courses), r = data.rules || {}, n = function(v){ return v === '' || v == null ? null : Number(v); };
+  function draftChecks(data, track){
+    if(track == null && typeof draftTrack === 'function') track = draftTrack();
+    var alt = draftAltGroups(data, track), altNote = function(cat){ var g = alt.filter(function(x){ return x.cat === cat; }); return g.length ? '（擇一只算一組：' + g.map(function(x){ return x.names.join('／'); }).join('；') + '）' : ''; };
+    var s = draftSums(data.courses, alt), r = data.rules || {}, n = function(v){ return v === '' || v == null ? null : Number(v); };
     var out = [];
     var add = function(label, have, need, mode){
       if(need == null){ out.push({label:label, have:have, need:'—', ok:null}); return; }
       out.push({label:label, have:have, need:need, ok: mode === 'ge' ? have >= need : have === need});
     };
     add('校訂必修', s['校必'], n(r.school));
-    add('院訂必修', s['院必'], n(r.college));
-    add('系訂必修＋分組必修', s['系必'], (n(r.dept) == null ? null : n(r.dept) + (n(r.group) || 0)));
+    add('院訂必修' + altNote('院必'), s['院必'], n(r.college));
+    add('系訂必修＋分組必修' + altNote('系必'), s['系必'], (n(r.dept) == null ? null : n(r.dept) + (n(r.group) || 0)));
     add('系選開設（≥ 專業選修最低）', s['系選'], n(r.profMin), 'ge');
     var parts = ['school','interest','college','dept','group','elective'].map(function(k){ return n(r[k]) || 0; });
     var sum = parts.reduce(function(a, b){ return a + b; }, 0);
@@ -5656,7 +5727,8 @@
     var pro = (n(r.profMin) || 0) + (n(r.college) || 0) + (n(r.dept) || 0);
     var L60 = '院訂必修＋系訂必修＋專業選修最低 ≤ 畢業學分 60%';
     if(n(r.total) == null) out.push({label:L60, ok:null, text:L60 + '：' + pro + '（未填畢業總學分）'});
-    else { var cap = Math.floor(n(r.total) * 0.6); out.push({label:L60, ok:pro <= cap, text:L60 + '：' + n(r.college || 0) + '＋' + n(r.dept || 0) + '＋' + n(r.profMin || 0) + '＝' + pro + '（上限 ' + cap + '）'}); }
+    else { var cap = Math.floor(n(r.total) * 0.6), ok60 = data.ok60 && pro > cap && pro <= Number(data.ok60.pro);   // 管理者已開會核可（數字沒再增加）
+      out.push({label:L60, ok:pro <= cap || !!ok60, text:L60 + '：' + n(r.college || 0) + '＋' + n(r.dept || 0) + '＋' + n(r.profMin || 0) + '＝' + pro + '（上限 ' + cap + '）' + (ok60 ? '・已開會核可（' + String(data.ok60.at || '').slice(0, 10) + '）' : '')}); }
     return out;
   }
   function draftDiffs(data){
@@ -5754,7 +5826,7 @@
     html += '<div class="table-wrap" style="max-height:none;"><table class="dr-grid"><thead><tr><th class="dr-cat">類別</th>' +
       cols.map(function(c){ return '<th>' + GN[c[0]] + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
       DR_CATS.map(function(cat){
-        var s = draftSums(data.courses)[cat];
+        var s = draftSums(data.courses, draftAltGroups(data, draftTrack()))[cat];
         return '<tr><th class="dr-cat">' + escapeHtml(PLAN_CAT_LABEL[cat] || cat) + '<small>' + s + ' 學分</small></th>' + cols.map(function(c){
           var list = data.courses.filter(function(x){ return x.cat === cat && x.grade === c[0] && x.sem === c[1]; });
           return '<td class="dr-cell" data-cat="' + cat + '" data-g="' + c[0] + '" data-s="' + c[1] + '">' + list.map(function(x){
@@ -6423,7 +6495,7 @@
           var off = PLAN_DATA.rows.some(function(r){ return r['系所'] === t && r['入學學年度'] === DRAFT_YEAR; }), x = DRAFTS[DRAFT_YEAR + '||' + t];
           if(off){ ds = '正式計畫表'; dk = 'ok'; return; }
           if(!x){ pend++; loadDraft(t); if(dk === 'none'){ ds = '讀取中…'; dk = 'wait'; } return; }
-          if(x.data) draftChecks(x.data).forEach(function(k){ if(k.ok === false) ck.push((tr.length > 1 ? t + '：' : '') + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need))); });
+          if(x.data) draftChecks(x.data, t).forEach(function(k){ if(k.ok === false) ck.push((tr.length > 1 ? t + '：' : '') + (k.text || (k.label + '：計畫表 ' + k.have + '／規範 ' + k.need))); });
           if(x.data){ var tsx = draftTextStatus(x.data, t), pre = tr.length > 1 ? t + '：' : '';
             var tcg = draftTextChanges(x.data, t).map(function(c){ return c[1]; });
             tx.push(pre + (tsx === 'ok' ? '已確認' : '待確認') + (tcg.length ? '（修改：' + tcg.join('、') + '）' : ''));
