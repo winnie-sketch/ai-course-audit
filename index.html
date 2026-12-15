@@ -2341,7 +2341,7 @@
     document.getElementById('courseDetailCard').style.display = 'block';
     document.getElementById('dcName').textContent = c.name;
     document.getElementById('dcMeta').textContent = c.code + ' ・ ' + c.teacher + ' ・ ' + c.grade + ' ・ ' + c.credits + ' 學分 ・ ' + c.reqType + ' ・ ' + c.term;
-    document.getElementById('dcSyllabus').textContent = c.syllabus || '（課程主檔尚無課程大綱資料）';
+    document.getElementById('dcSyllabus').textContent = c.syllabus || '（校務系統的課程主檔沒有這門課的課程大綱，所以這裡是空的。）';
     renderTeacherChgNote(c, rec);
 
     renderAiInvolved(rec, c);
@@ -4125,7 +4125,7 @@
     var dcx = draftCourseByCode(code), own = dcx && String(dcx.c.syllabus || '').trim();
     var off = own ? {academicYear:DRAFT_YEAR, term:'', code:'', syllabus:dcx.c.syllabus, own:true} : latestOfferingOf(code);
     document.getElementById('dcSyllabus').textContent = own ? ('（' + DRAFT_YEAR + ' 學年度學系填寫的課程大綱）\n' + dcx.c.syllabus) :
-      (off ? ('（取自 ' + off.academicYear + ' ' + off.term + ' 開課 ' + off.code + '）\n' + off.syllabus) : '（尚無開課紀錄可供參考的課程大綱。新課請按下方「填寫／修改課程大綱」，填好後課程標註助手就能幫忙。）');
+      (off ? ('（取自 ' + off.academicYear + ' ' + off.term + ' 開課 ' + off.code + '）\n' + off.syllabus) : '（校務系統的課程主檔沒有這門課的課程大綱（最近一次開課也沒有），所以這裡是空的。可按下方「填寫／修改課程大綱」由學系補上，填好後課程標註助手就能幫忙。）');
     var note = document.getElementById('dcTeacherChg');
     var k = tagKind(code);
     if(t && t.inherit){
@@ -6490,7 +6490,7 @@
     var dept = deptArg || currentDept, track = trackArg || draftTrack(), iy = currentYear || DRAFT_BASE;
     var d = draftOf(track);
     if(!d){ loadDraft(track); return {wait:'讀取 116 課程計畫表草稿中，請稍候再按一次'}; }
-    if(d.none || !d.data) return {err:'本系還沒有 116 學年度課程計畫表草稿，請先完成「課程架構調整」。'};
+    if(d.none || !d.data) return {err:'學系還沒有 116 學年度課程計畫表草稿，請先完成「課程架構調整」（地圖依 116 課程計畫表產生，沒有草稿就無法產生）。'};
     if(!COMPS[dept]){ loadComps(dept); return {wait:'讀取專業 AI 能力中，請稍候再按一次'}; }
     if(tagsLoadState !== 'ok') return {wait:'讀取科目標註中，請稍候再按一次'};
     var jobs = null;
@@ -6863,7 +6863,7 @@
   function hmLoadMap(){
     clearTimeout(hmTimer);
     var box = document.getElementById('hmMapBox'), S = hmState; if(!box) return;
-    if(!S.track){ box.innerHTML = '<div class="hm-empty">本系尚未匯入課程計畫表。</div>'; return; }
+    if(!S.track){ box.innerHTML = '<div class="hm-empty">校務系統四年課程計畫表（CE0901）沒有學系 ' + DRAFT_BASE + ' 學年度入學的資料，所以平台沒有。請提供學系四年課程計畫表給註課組。</div>'; return; }
     var x = careerData(S.dept, S.track);
     if(x.wait){ if(++hmTry > 40){ box.innerHTML = '<div class="hm-empty">讀取逾時，請重新整理頁面。</div>'; return; } hmTimer = setTimeout(hmLoadMap, 800); return; }
     if(x.err){ box.innerHTML = '<div class="hm-empty">尚未產生：本系還沒有 ' + DRAFT_YEAR + ' 學年度課程計畫表（請先完成「課程架構調整」）。</div>'; return; }
@@ -7368,8 +7368,9 @@
       return;
     }
     var jobs = industryJobs();
+    function jobNoSrcCourse(j){ return j.mode === 'course' && !(j.courses || []).length && /SE0201/.test(j.desc || ''); }
     if(!jobs.length){
-      el.innerHTML = '<div class="empty-state" style="padding:18px;margin-bottom:10px;">尚未設定職缺。請用下方按鈕新增本系學生未來可能從事的職缺：「現有工作導入 AI」是原本就有、現在要會用 AI 提升效能的工作；「AI 帶來的新工作」是因 AI 而出現或大幅轉型的職缺。</div>';
+      el.innerHTML = isCommonDept(currentDept) ? '<div class="empty-state" style="padding:18px;margin-bottom:10px;">尚未設定職缺。請用下方按鈕新增本系學生未來可能從事的職缺：「現有工作導入 AI」是原本就有、現在要會用 AI 提升效能的工作；「AI 帶來的新工作」是因 AI 而出現或大幅轉型的職缺。</div>' : '<div class="empty-state" style="padding:18px;margin-bottom:10px;text-align:left;">學系在校務系統 SE0201「D-就業-職業類別」（' + DRAFT_BASE + ' 學年度入學）沒有填職業，所以平台沒有帶入。<br>請按下方「＋ 新增職缺」直接建立；也可以先到校務系統補填，再請註課組轉入。<br><span style="font-size:12px;">「現有工作導入 AI」是原本就有、現在要會用 AI 提升效能的工作；「AI 帶來的新工作」是因 AI 而出現或大幅轉型的職缺。</span></div>';
       return;
     }
     el.innerHTML = jobs.map(function(job, i){
@@ -7379,7 +7380,7 @@
         return '<div class="ind-job collapsed" data-i="'+i+'"><div class="ind-job-row" data-act="toggle">' +
           '<span class="jt">'+escapeHtml(job.title || '（未命名職缺）')+'</span>' +
           '<span class="jm">'+escapeHtml(dir.short)+'・'+(job.mode === 'course' ? '依課程' : '依能力指標')+'</span>' +
-          '<span class="badge '+br.cls+'">'+br.text+'</span><span class="sp"></span>' +
+          '<span class="badge '+br.cls+'">'+br.text+'</span>' + (jobNoSrcCourse(job) ? '<span class="hint" style="margin:0 0 0 6px;">校務系統沒有列這個職業的課程，請展開編輯補勾。</span>' : '') + '<span class="sp"></span>' +
           (job.mode === 'course' ? '<button type="button" class="ind-tgl" data-act="map">職涯進路課程地圖</button>' : '') +
           '<button type="button" class="ind-tgl" data-act="toggle">展開編輯</button>' +
           '<button type="button" class="ind-del" data-act="del">刪除</button></div></div>';
@@ -7394,6 +7395,7 @@
           '<button type="button" class="ind-del" data-act="del">刪除</button>' +
         '</div>' +
         '<textarea data-f="desc" placeholder="工作內容（簡述此職缺如何運用 AI）">'+escapeHtml(job.desc)+'</textarea>' +
+        (jobNoSrcCourse(job) ? '<div class="hint" style="margin:6px 0;">校務系統沒有列這個職業的課程，請在下方勾選。</div>' : '') +
         (job.mode === 'course' ? coursePickHtml(job) + needEditorHtml(job) :
           '<div class="ind-chips">' + INDICATORS.map(function(ind){ return chipHtml(job, ind); }).join('') + '</div>' +
           selectedIvHtml(job)) +
