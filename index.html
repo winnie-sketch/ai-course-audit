@@ -1048,6 +1048,7 @@
                 <button class="btn" id="saveDraftBtn" style="width:auto;flex:1;">儲存草稿</button>
                 <button class="btn primary" id="markDoneBtn" style="width:auto;flex:1;">標記完成</button>
               </div>
+              <label id="tagSyncRow" style="display:none;margin-top:10px;font-size:13px;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="tagSyncChk" checked style="width:auto;margin:0;"> <span id="tagSyncTxt"></span></label>
               <div id="tagSaveMsg" style="display:none;margin-top:10px;font-size:13px;font-weight:700;"></div>
               <div class="alert-warn stmt-warn" id="stmtWarn" style="display:none;"></div>
               <div id="noAiDoneNote" style="display:none;margin-top:16px;padding:12px 15px;border-radius:10px;background:var(--good-bg);color:var(--good);font-weight:700;font-size:13px;">✓ 已完成盤點（本課程不培養 AI 能力）。點選當下即自動存檔，不需要再按其他按鈕。</div>
@@ -1995,7 +1996,7 @@
   // 網頁內的確認視窗：網站嵌在協作平台時，瀏覽器的 window.confirm 可能被擋掉（會直接當成「取消」），所以一律用這個
   var askLastBtn = null;
   document.addEventListener('click', function(e){ var b = e.target && e.target.closest ? e.target.closest('button') : null; if(b && !b.closest('.ask-inline')) askLastBtn = b; }, true);
-  function askConfirm(msg, onYes, yesLabel){
+  function askConfirm(msg, onYes, yesLabel, altLabel, onAlt){
     // 優先在按鈕正下方顯示確認框（嵌在協作平台時，置中的浮動視窗可能落在看不到的位置）
     var a = askLastBtn;
     Array.prototype.forEach.call(document.querySelectorAll('.ask-inline'), function(x){ x.remove(); });
@@ -2007,6 +2008,8 @@
       box.querySelector('[data-ask=yes]').textContent = yesLabel || '確定';
       box.querySelector('[data-ask=no]').onclick = function(){ box.remove(); };
       box.querySelector('[data-ask=yes]').onclick = function(){ box.remove(); onYes(); };
+      if(altLabel){ var ab = document.createElement('button'); ab.type = 'button'; ab.className = 'btn'; ab.textContent = altLabel;
+        ab.onclick = function(){ box.remove(); onAlt(); }; box.querySelector('.ask-btns').insertBefore(ab, box.querySelector('[data-ask=yes]')); }
       var host = a.parentElement && a.parentElement !== document.body ? a.parentElement : a;
       host.parentNode.insertBefore(box, host.nextSibling);
       try { box.scrollIntoView({block:'nearest', behavior:'smooth'}); } catch(e){ box.scrollIntoView(false); }
@@ -2014,13 +2017,17 @@
       return;
     }
     var m = document.getElementById('askModal');
-    if(!m){ if(window.confirm(msg)) onYes(); return; }
+    if(!m){ if(window.confirm(msg)) onYes(); else if(altLabel && window.confirm('改為「' + altLabel + '」？')) onAlt(); return; }
     document.getElementById('askMsg').textContent = msg;
     var yes = document.getElementById('askYes');
     yes.textContent = yesLabel || '確定';
     var close = function(){ m.style.display = 'none'; document.removeEventListener('keydown', key); };
     var key = function(e){ if(e.key === 'Escape') close(); };
     yes.onclick = function(){ close(); onYes(); };
+    var alt = document.getElementById('askAlt');
+    if(!alt){ alt = document.createElement('button'); alt.type = 'button'; alt.id = 'askAlt'; alt.className = 'btn'; yes.parentNode.insertBefore(alt, yes); }
+    alt.style.display = altLabel ? '' : 'none'; alt.textContent = altLabel || '';
+    alt.onclick = function(){ close(); if(onAlt) onAlt(); };
     document.getElementById('askNo').onclick = close;
     document.getElementById('askClose').onclick = close;
     m.onclick = function(e){ if(e.target === m) close(); };
@@ -3982,7 +3989,16 @@
     var list = planTrackCodes().map(function(x){ return x.code; }).filter(function(c){ return tagKind(c) === 'pend'; });
     if(!list.length) return;
     if(!adoptAllInherited._ok){ askConfirm('將 ' + list.length + ' 門科目沿用之前的標註，存為 ' + year + ' 學年度「已確認」？之後仍可點科目修改。', function(){ adoptAllInherited._ok = true; adoptAllInherited(); }); return; }
-    adoptAllInherited._ok = false;
+    var nSync = list.filter(function(c){ return tagSyncYear(c, year); }).length;
+    if(nSync && adoptAllInherited._sync == null){
+      adoptAllInherited._ok = false;
+      var goOn = function(v){ adoptAllInherited._ok = true; adoptAllInherited._sync = v; adoptAllInherited(); };
+      askConfirm('其中 ' + nSync + ' 門也在 ' + DRAFT_BASE + ' 學年度計畫表，是否同時更新 ' + DRAFT_BASE + ' 學年度的標註？', function(){ goOn(true); },
+        '同時更新 ' + DRAFT_BASE, '只存 ' + year, function(){ goOn(false); });
+      return;
+    }
+    var doSync = adoptAllInherited._sync === true;
+    adoptAllInherited._ok = false; adoptAllInherited._sync = null;
     var btn = document.getElementById('adoptAll'); if(btn){ btn.disabled = true; btn.textContent = '沿用中…'; }
     var i = 0;
     (function next(){
@@ -3992,7 +4008,7 @@
       var rec = {year:year, name:t.name || '', ai:t.ai, ratings:ratings, evidence:Object.assign({}, ai ? (t.evidence || {}) : {}), stmt:Object.assign({}, ai ? (t.stmt || {}) : {}),
         st:'已確認', src:'學系填寫', srcCode:'', srcTerm:'', at:fmtTime(new Date())};
       TAGS[code] = rec; (TAGS_BY_YEAR[year] = TAGS_BY_YEAR[year] || {})[code] = rec;
-      var sync = tagSyncYear(code, year); tagSyncLocal(code, rec, sync);
+      var sync = doSync ? tagSyncYear(code, year) : ''; tagSyncLocal(code, rec, sync);
       var body = {type:'tag', fw:TAG_FW, code:code, dept:planSel.track, year:year, backfill:'', sync:sync, name:rec.name, aiInvolved:t.ai === true ? true : (t.ai === false ? false : null), ratings:ratings,
         evidence:serializeEvidence(rec.evidence), stmt:rec.stmt, status:'已確認', auth:authToken()};
       var go = function(){ setTimeout(next, 120); };
@@ -4120,6 +4136,7 @@
     document.getElementById('saveDraftBtn').textContent = '儲存草稿';
     document.getElementById('markDoneBtn').textContent = '確認標註';
     tagSaveBusy(false); var tsm = document.getElementById('tagSaveMsg'); if(tsm){ tsm.style.display = 'none'; tsm.innerHTML = ''; }
+    tagSyncRowShow(code);
     renderSubjectAi(rec);
     renderDimGroups(rec);
     renderEvidence(rec);
@@ -5706,6 +5723,13 @@
   function tagSyncYear(code, year){
     return String(year) === DRAFT_YEAR && PLAN_DATA && PLAN_DATA.rows.some(function(r){ return !r._prog && !r._common && r['入學學年度'] === DRAFT_BASE && r['學科代碼'] === code; }) ? DRAFT_BASE : '';
   }
+  // 存檔區的「同時更新 115 學年度」勾選框：只有這門課也在 115 計畫表時才顯示，預設勾選
+  function tagSyncRowShow(code){
+    var row = document.getElementById('tagSyncRow'), chk = document.getElementById('tagSyncChk'); if(!row || !chk) return;
+    var sy = tagSyncYear(code, tagYearNow());
+    row.style.display = sy ? 'flex' : 'none'; chk.checked = true;
+    if(sy) document.getElementById('tagSyncTxt').textContent = '同時更新 ' + sy + ' 學年度（這門課也在 ' + sy + ' 計畫表；不勾則只存 ' + tagYearNow() + '）';
+  }
   function tagSyncLocal(code, rec, sync){ if(sync) (TAGS_BY_YEAR[sync] = TAGS_BY_YEAR[sync] || {})[code] = Object.assign({}, rec, {year:sync, src:'由' + rec.year + '同步'}); }
   function saveSubject(code, rec, status){
     if(isProgTrack(planSel.track) && progOwnerOf(code)){ toast('這門課由「' + progOwnerOf(code) + '」標註，學程不需另外標註'); return; }
@@ -5722,7 +5746,9 @@
     TAGS[code] = {year:year, name:name, ai:rec.aiInvolved, ratings:Object.assign({}, ratings), evidence:Object.assign({}, rec.aiInvolved ? rec.evidence : {}), stmt:stmt,
       st:status, src:'學系填寫', srcCode:'', srcTerm:'', at:fmtTime(new Date())};
     (TAGS_BY_YEAR[year] = TAGS_BY_YEAR[year] || {})[code] = TAGS[code];
-    var sync = tagSyncYear(code, year); if(sync) backfill = '';
+    var sync = tagSyncYear(code, year), sChk = document.getElementById('tagSyncChk');
+    if(sync && sChk && !sChk.checked) sync = '';
+    if(sync) backfill = '';
     if(backfill) (TAGS_BY_YEAR[backfill] = TAGS_BY_YEAR[backfill] || {})[code] = Object.assign({}, TAGS[code], {year:backfill, src:'由' + year + '回填'});
     tagSyncLocal(code, TAGS[code], sync);
     if(WEBAPP_URL){
