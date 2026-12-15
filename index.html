@@ -913,7 +913,7 @@
         </div>
         <div class="stat-row mode-offer tab-main">
           <div class="stat-tile"><div class="slabel">課程總數</div><div class="sval" id="statTotal">0<small>門</small></div></div>
-          <div class="stat-tile"><div class="slabel">AI涉入判定進度</div><div class="sval" id="statTriageRate">0<small>%</small></div><div class="scap">已判斷「有無涉及AI」的課程比例</div></div>
+          <div class="stat-tile"><div class="slabel">AI 能力判定進度</div><div class="sval" id="statTriageRate">0<small>%</small></div><div class="scap">已判斷「是否培養 AI 能力」的課程比例</div></div>
           <div class="stat-tile"><div class="slabel">已完成盤點</div><div class="sval" id="statDone">0<small>門</small></div></div>
           <div class="stat-tile"><div class="slabel">尚未盤點</div><div class="sval" id="statPending">0<small>門</small></div></div>
           <div class="stat-tile"><div class="slabel">盤點完成率</div><div class="sval" id="statRate">0<small>%</small></div><div class="scap">已按下「標記完成」的課程比例</div><div class="scap" id="statRateReq" style="margin-top:2px;"></div></div>
@@ -1001,15 +1001,15 @@
 
               <div class="dc-taste" id="dcTaste" style="display:none;"></div>
 
-              <div class="card-head"><h3 style="font-size:13.5px;">課程是否涉及 AI</h3><span class="req must">必填</span></div>
+              <div class="card-head"><h3 style="font-size:13.5px;">本課程是否培養 AI 能力</h3><span class="req must">必填</span></div>
               <div class="option-cards" id="aiInvolved" style="margin-bottom:16px;">
                 <div class="option-card" data-choice="no">
-                  <div class="otitle"><span class="radio-dot"></span>本課程完全不涉及 AI</div>
-                  <div class="odesc">教學內容、活動、作業及評量完全不涉及 AI 的理解、使用或應用。</div>
+                  <div class="otitle"><span class="radio-dot"></span>本課程不培養 AI 能力</div>
+                  <div class="odesc">教學內容、活動、作業及評量都不會讓學生理解、使用或應用 AI。</div>
                 </div>
                 <div class="option-card" data-choice="yes">
-                  <div class="otitle"><span class="radio-dot"></span>本課程涉及 AI</div>
-                  <div class="odesc">涉及 AI 的理解、使用或應用，續填能力關聯程度。</div>
+                  <div class="otitle"><span class="radio-dot"></span>本課程培養 AI 能力</div>
+                  <div class="odesc">學生會在課程中理解、使用或應用 AI，續填能力關聯程度。</div>
                 </div>
               </div>
 
@@ -1050,7 +1050,7 @@
               </div>
               <div id="tagSaveMsg" style="display:none;margin-top:10px;font-size:13px;font-weight:700;"></div>
               <div class="alert-warn stmt-warn" id="stmtWarn" style="display:none;"></div>
-              <div id="noAiDoneNote" style="display:none;margin-top:16px;padding:12px 15px;border-radius:10px;background:var(--good-bg);color:var(--good);font-weight:700;font-size:13px;">✓ 已完成盤點（本課程不涉及AI）。點選當下即自動存檔，不需要再按其他按鈕。</div>
+              <div id="noAiDoneNote" style="display:none;margin-top:16px;padding:12px 15px;border-radius:10px;background:var(--good-bg);color:var(--good);font-weight:700;font-size:13px;">✓ 已完成盤點（本課程不培養 AI 能力）。點選當下即自動存檔，不需要再按其他按鈕。</div>
             </div>
 
             <div class="card mode-plan tab-main" id="tasteCard">
@@ -1148,7 +1148,7 @@
           <h2 id="collegeTitle" style="font-size:18px;margin-bottom:14px;">—</h2>
           <div class="stat-row">
             <div class="stat-tile"><div class="slabel">課程總數</div><div class="sval" id="cgStatTotal">0<small>門</small></div></div>
-            <div class="stat-tile"><div class="slabel">AI涉入判定進度</div><div class="sval" id="cgStatTriageRate">0<small>%</small></div><div class="scap">已判斷「有無涉及AI」的課程比例</div></div>
+            <div class="stat-tile"><div class="slabel">AI 能力判定進度</div><div class="sval" id="cgStatTriageRate">0<small>%</small></div><div class="scap">已判斷「是否培養 AI 能力」的課程比例</div></div>
             <div class="stat-tile"><div class="slabel">已完成盤點</div><div class="sval" id="cgStatDone">0<small>門</small></div></div>
             <div class="stat-tile"><div class="slabel">尚未盤點</div><div class="sval" id="cgStatPending">0<small>門</small></div></div>
             <div class="stat-tile"><div class="slabel">盤點完成率</div><div class="sval" id="cgStatRate">0<small>%</small></div><div class="scap">已按下「標記完成」的課程比例</div><div class="scap" id="cgStatRateReq" style="margin-top:2px;"></div></div>
@@ -1192,7 +1192,7 @@
           <h2 id="campusTitle" style="font-size:18px;margin-bottom:14px;">—</h2>
           <div class="stat-row">
             <div class="stat-tile"><div class="slabel">課程總數</div><div class="sval" id="cpStatTotal">0<small>門</small></div></div>
-            <div class="stat-tile"><div class="slabel">AI涉入判定進度</div><div class="sval" id="cpStatTriageRate">0<small>%</small></div><div class="scap">已判斷「有無涉及AI」的課程比例</div></div>
+            <div class="stat-tile"><div class="slabel">AI 能力判定進度</div><div class="sval" id="cpStatTriageRate">0<small>%</small></div><div class="scap">已判斷「是否培養 AI 能力」的課程比例</div></div>
             <div class="stat-tile"><div class="slabel">已完成盤點</div><div class="sval" id="cpStatDone">0<small>門</small></div></div>
             <div class="stat-tile"><div class="slabel">尚未盤點</div><div class="sval" id="cpStatPending">0<small>門</small></div></div>
             <div class="stat-tile"><div class="slabel">盤點完成率</div><div class="sval" id="cpStatRate">0<small>%</small></div><div class="scap">已按下「標記完成」的課程比例</div><div class="scap" id="cpStatRateReq" style="margin-top:2px;"></div></div>
@@ -1232,7 +1232,7 @@
         <h2 style="font-size:18px;margin-bottom:14px;" id="allDashboardTitle">全校課程標註未來人才AI能力圖像總覽</h2>
         <div class="stat-row">
           <div class="stat-tile"><div class="slabel">課程總數</div><div class="sval" id="allStatTotal">0<small>門</small></div></div>
-          <div class="stat-tile"><div class="slabel">AI涉入判定進度</div><div class="sval" id="allStatTriageRate">0<small>%</small></div><div class="scap">已判斷「有無涉及AI」的課程比例</div></div>
+          <div class="stat-tile"><div class="slabel">AI 能力判定進度</div><div class="sval" id="allStatTriageRate">0<small>%</small></div><div class="scap">已判斷「是否培養 AI 能力」的課程比例</div></div>
           <div class="stat-tile"><div class="slabel">已完成盤點</div><div class="sval" id="allStatDone">0<small>門</small></div></div>
           <div class="stat-tile"><div class="slabel">尚未盤點</div><div class="sval" id="allStatPending">0<small>門</small></div></div>
           <div class="stat-tile"><div class="slabel">盤點完成率</div><div class="sval" id="allStatRate">0<small>%</small></div><div class="scap">已按下「標記完成」的課程比例</div><div class="scap" id="allStatRateReq" style="margin-top:2px;"></div></div>
@@ -2257,7 +2257,7 @@
   }
   function statusBadge(status, rec){
     if(status === 'done') return '<span class="badge good">已完成</span>';
-    if(status === 'no-ai') return '<span class="badge muted">不涉及 AI</span>';
+    if(status === 'no-ai') return '<span class="badge muted">不培養 AI 能力</span>';
     if(status === 'draft'){
       if(rec && rec.aiInvolved === true){
         return '<span class="badge warn">草稿中（'+filledIndicatorCount(rec)+'/'+INDICATORS.length+'）</span>';
@@ -2346,7 +2346,7 @@
   function renderTeacherChgNote(c, rec){
     var el = document.getElementById('dcTeacherChg');
     if(!teacherChanged(c, rec)){ el.style.display = 'none'; return; }
-    var how = rec.status === 'no-ai' ? '再點一次「本課程完全不涉及 AI」' : '再按一次「標記完成」';
+    var how = rec.status === 'no-ai' ? '再點一次「本課程不培養 AI 能力」' : '再按一次「標記完成」';
     el.style.display = 'block';
     el.innerHTML = '<b>授課教師已異動</b>：本課程完成盤點時的教師為「' + escapeHtml(teacherAtDoneOf(c, rec)) +
       '」，目前課程主檔為「' + escapeHtml(c.teacher) + '」。完成狀態仍保留；請新教師確認內容，確認後' + how + '即可清除此提醒。';
@@ -2476,13 +2476,13 @@
     renderCourseTable();
     renderCurrentScope();
     if(status === 'done') toast('已標記完成並儲存');
-    else if(status === 'no-ai') toast('已完成盤點（不涉及AI）');
+    else if(status === 'no-ai') toast('已完成盤點（不培養 AI 能力）');
     else toast('草稿已儲存');
   }
 
   function finalizeCourse(c, rec){
     if(rec.aiInvolved === null){
-      toast('請先選擇本課程是否涉及 AI');
+      toast('請先選擇本課程是否培養 AI 能力');
       return;
     }
     if(rec.aiInvolved === false){
@@ -2992,10 +2992,10 @@
     if(!rows.length){ el.innerHTML = '<div class="hint" style="margin:0;">無資料。</div>'; return; }
     el.innerHTML = '<div class="table-wrap"><table><thead><tr><th>'+headerLabel+'</th><th>課程數</th><th>已完成</th>' +
       '<th style="cursor:help;border-bottom:1px dotted var(--muted);" title="已按下「標記完成」的課程比例">完成率</th>' +
-      '<th style="cursor:help;border-bottom:1px dotted var(--muted);" title="涉及AI課程中，11項指標已選填等級的比例；不代表已標記完成">指標填答完整度</th></tr></thead><tbody>' +
+      '<th style="cursor:help;border-bottom:1px dotted var(--muted);" title="培養 AI 能力的課程中，11項指標已選填等級的比例；不代表已標記完成">指標填答完整度</th></tr></thead><tbody>' +
       rows.map(function(r){
         return '<tr><td>'+escapeHtml(r.label)+'</td><td>'+r.total+'</td><td>'+r.done+'</td><td>'+rateBadge(r.rate, 2)+'</td>' +
-          '<td>'+rateBadge(r.fillRate)+' <span class="hint" style="margin:0;display:inline;">（'+r.filledSlots+'/'+r.totalSlots+' 項，'+r.aiCourseCount+' 門涉及AI課程）</span></td></tr>';
+          '<td>'+rateBadge(r.fillRate)+' <span class="hint" style="margin:0;display:inline;">（'+r.filledSlots+'/'+r.totalSlots+' 項，'+r.aiCourseCount+' 門培養 AI 能力課程）</span></td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function renderAllBreakdownTable(elId, rows){
@@ -3003,10 +3003,10 @@
     if(!rows.length){ el.innerHTML = '<div class="hint" style="margin:0;">無資料。</div>'; return; }
     el.innerHTML = '<div class="table-wrap"><table><thead><tr><th>校區</th><th>學院</th><th>課程數</th><th>已完成</th>' +
       '<th style="cursor:help;border-bottom:1px dotted var(--muted);" title="已按下「標記完成」的課程比例">完成率</th>' +
-      '<th style="cursor:help;border-bottom:1px dotted var(--muted);" title="涉及AI課程中，11項指標已選填等級的比例；不代表已標記完成">指標填答完整度</th></tr></thead><tbody>' +
+      '<th style="cursor:help;border-bottom:1px dotted var(--muted);" title="培養 AI 能力的課程中，11項指標已選填等級的比例；不代表已標記完成">指標填答完整度</th></tr></thead><tbody>' +
       rows.map(function(r){
         return '<tr><td>'+escapeHtml(r.campus)+'</td><td>'+escapeHtml(r.college)+'</td><td>'+r.total+'</td><td>'+r.done+'</td><td>'+rateBadge(r.rate, 2)+'</td>' +
-          '<td>'+rateBadge(r.fillRate)+' <span class="hint" style="margin:0;display:inline;">（'+r.filledSlots+'/'+r.totalSlots+' 項，'+r.aiCourseCount+' 門涉及AI課程）</span></td></tr>';
+          '<td>'+rateBadge(r.fillRate)+' <span class="hint" style="margin:0;display:inline;">（'+r.filledSlots+'/'+r.totalSlots+' 項，'+r.aiCourseCount+' 門培養 AI 能力課程）</span></td></tr>';
       }).join('') + '</tbody></table></div>';
   }
 
@@ -3658,7 +3658,7 @@
     return t.ai === false ? 'noai' : 'ok';
   }
   function tagStatusLabel(code){
-    return {none:'未標註', conf:'結果不一致', pend:'沿用待確認', draft:'草稿', noai:'已確認・不涉及AI', ok:'已確認'}[tagKind(code)];
+    return {none:'未標註', conf:'結果不一致', pend:'沿用待確認', draft:'草稿', noai:'已確認・不培養 AI 能力', ok:'已確認'}[tagKind(code)];
   }
   // 計畫表科目轉成「課程」物件（id = plan:學科代碼），供產業對接、雷達圖等沿用既有計算
   function planPseudoCourses(trackOnly){
@@ -3930,7 +3930,7 @@
     });
     html += '<tr class="tot"><td>必修學分</td>' + cols.map(function(c){ return '<td>' + (colCredits[c] || '') + '</td>'; }).join('') + '</tr>';
     html += '</tbody></table></div>';
-    html += '<div class="pl-legend"><span class="pl-sub tg-ok">已確認</span><span class="pl-sub tg-noai">已確認・不涉及 AI</span>' +
+    html += '<div class="pl-legend"><span class="pl-sub tg-ok">已確認</span><span class="pl-sub tg-noai">已確認・不培養 AI 能力</span>' +
       '<span class="pl-sub tg-pend">沿用待確認</span><span class="pl-sub tg-conf">結果不一致</span><span class="pl-sub tg-none">未標註／草稿</span><span class="pl-sub tg-gen">校訂必修（免標註）</span>' +
       '<span>科目下方 4 條色帶依序為 A／B／C／D 面向的最高等級；數字＝學分；◎ 上下學期對開、＊ 共同／外系開設、■ 新增、▲ 修改。</span></div>';
     var ruleKeys = ['學分數規範','實習學分說明','院訂畢業條件說明','系組訂畢業條件或其他條件說明'];
@@ -4026,7 +4026,7 @@
     var all = planPseudoCourses(true);
     var req = all.filter(function(c){ return c.reqType === '必修'; });
     var rAll = ratedRecordsFor(all), rReq = ratedRecordsFor(req);
-    if(!rAll.length){ wrap.innerHTML = '<div class="radar-empty">尚無已標註（涉及 AI）的科目，<br>暫無法顯示剖面圖</div>'; return; }
+    if(!rAll.length){ wrap.innerHTML = '<div class="radar-empty">尚無已標註（培養 AI 能力）的科目，<br>暫無法顯示剖面圖</div>'; return; }
     var pend = all.filter(function(c){ var k = tagKind(c.code6); return (k === 'pend' || k === 'conf') && TAGS[c.code6].ai === true; }).length;
     var year = planSel.year, cx = radarCollegeOf(currentDept), colTracks = [], schTracks = [];
     cx.T.order.forEach(function(c){ Object.keys(cx.T.tree[c].depts).forEach(function(d){ var tr = cx.T.tree[c].depts[d]; schTracks = schTracks.concat(tr); if(c === cx.college) colTracks = colTracks.concat(tr); }); });
@@ -4047,7 +4047,7 @@
         var off = !radarShow[l.k] || !l.n;
         return '<button type="button" class="rl-item' + (off ? ' off' : '') + '" data-rl="' + l.k + '"' + (l.n ? '' : ' disabled') + ' title="點一下顯示／隱藏">' + sw(l) + '<span>' + escapeHtml(l.name) + '</span><small>' + l.n + ' 門</small></button>';
       }).join('') + '</div>' +
-      '<div class="radar-caption">涉及 AI 的已標註科目，A～D 平均等級（0～5）；學院、全校同一學科代碼只算一次。點圖例可開關線條。' +
+      '<div class="radar-caption">培養 AI 能力的已標註科目，A～D 平均等級（0～5）；學院、全校同一學科代碼只算一次。點圖例可開關線條。' +
       (pend ? '本系含 ' + pend + ' 門尚待確認。' : '') + (fbN && String(year) === DRAFT_YEAR ? '尚未讀到 ' + DRAFT_YEAR + ' 草稿的學系以 ' + DRAFT_BASE + ' 計畫表計算。' : '') + '</div>';
     var series = [];
     L.forEach(function(l){ if(radarShow[l.k] && l.n) series.push({data:dimAveragesFromIndicatorAvgs(indicatorAveragesFor(l.recs)), color:l.color, fill:l.fill, dash:l.dash, w:l.w, pts:l.k === 'all'}); });
@@ -4126,7 +4126,7 @@
     document.getElementById('saveDraftBtn').onclick = function(){ saveSubject(code, rec, '草稿'); };
     var warn = document.getElementById('stmtWarn'); warn.style.display = 'none';
     document.getElementById('markDoneBtn').onclick = function(){
-      if(rec.aiInvolved === null){ toast('請先選擇本科目是否涉及 AI'); return; }
+      if(rec.aiInvolved === null){ toast('請先選擇本科目是否培養 AI 能力'); return; }
       if(rec.aiInvolved && INDICATORS.some(function(i){ return rec.ratings[i.code] === undefined; })){ toast('請完成全部 11 項指標的等級勾選'); return; }
       var miss = rec.aiInvolved ? INDICATORS.filter(function(i){ return (rec.ratings[i.code] || 0) >= 3 && !String((rec.stmt || {})[i.code] || '').trim(); }) : [];
       if(miss.length){
@@ -4452,7 +4452,7 @@
     }
     var aiNoKt = pool.withS.concat(pool.noS).filter(function(c){ var t = TAGS[c.code]; return t && t.ai === true && !keytermHits(c.name + '\n' + (c.syl ? c.syl.summary : '')).length; });
     if(aiNoKt.length){
-      html += '<div class="ts-flag" style="margin-top:8px;">學系標註「涉及 AI」，但課名與課程概要都沒有 AI 關鍵詞：<b>' + aiNoKt.length + '</b> 門。' +
+      html += '<div class="ts-flag" style="margin-top:8px;">學系標註「培養 AI 能力」，但課名與課程概要都沒有 AI 關鍵詞：<b>' + aiNoKt.length + '</b> 門。' +
         '這些課要通過初篩，得靠授課教師在教學目標、授課方式或成績評定寫出 AI（可用「④ AI 同事」）；學系也可評估是否於系院校課程委員會修訂概要。</div>' +
         '<div class="hint" style="margin:4px 0 0;">' + aiNoKt.map(function(c){ return '<a href="#" data-tscode="' + escapeHtml(c.code) + '" data-view="1">' + escapeHtml(c.name) + '</a>'; }).join('、') + '</div>';
     }
@@ -5002,7 +5002,7 @@
   function commonCoachGridHtml(track){
     var list = evalCourses(track), fixed = list.filter(function(c){ return !c.free; }), nFree = list.length - fixed.length;
     var cats = [['特色課程','特色課程'], ['基礎課程','基礎課程'], ['賦能課程','賦能課程']];
-    return '<div class="hint" style="margin:8px 0 4px;"><b>共同課程</b>：下列課程兩學期都會開，都可以點選。🤖＝共同課程委員會標註「涉及 AI」，請優先寫清楚這些課的 AI 活動。<br>' +
+    return '<div class="hint" style="margin:8px 0 4px;"><b>共同課程</b>：下列課程兩學期都會開，都可以點選。🤖＝共同課程委員會標註「培養 AI 能力」，請優先寫清楚這些課的 AI 活動。<br>' +
       '<b>興趣自選與其他共同課程</b>（' + nFree + ' 門）：請用上方選單選。目前依過去開課資料列出，' + EVAL.label + ' 開課資料匯入後會更新；沒有委員會訂的 AI 目標，由授課教師依課程自訂。</div>' +
       '<div class="table-wrap co-grid-wrap" style="max-height:none;"><table class="co-grid"><tbody>' + cats.map(function(ct){
         var it = fixed.filter(function(c){ return c.cat === ct[0]; });
@@ -5035,7 +5035,7 @@
         }).join('');
       }).join('') || '<span class="hint" style="margin:0;">—</span>';
     };
-    return '<div class="hint" style="margin:8px 0 4px;"><b>' + EVAL.planYear + ' 學年度新生入學課程計畫表</b>：<b>下學期（' + EVAL.label + '）</b>的課可以點選；上學期的課只供參考。🤖＝學系標註「涉及 AI」，請優先寫清楚這些課的 AI 活動。</div>' +
+    return '<div class="hint" style="margin:8px 0 4px;"><b>' + EVAL.planYear + ' 學年度新生入學課程計畫表</b>：<b>下學期（' + EVAL.label + '）</b>的課可以點選；上學期的課只供參考。🤖＝學系標註「培養 AI 能力」，請優先寫清楚這些課的 AI 活動。</div>' +
       '<div class="table-wrap co-grid-wrap" style="max-height:none;"><table class="co-grid"><thead><tr><th></th>' + grades.map(function(g){ return '<th>' + g + ' 年級</th>'; }).join('') + '</tr></thead><tbody>' +
       [['上','上學期'], ['下','下學期（' + EVAL.label + '）']].map(function(sm){ return '<tr class="' + (sm[0] === '下' ? 'co-now' : 'co-past') + '"><th>' + sm[1] + '</th>' + grades.map(function(g){ return '<td>' + cell(g, sm[0]) + '</td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table></div>';
@@ -5059,15 +5059,15 @@
     return Object.keys(st).filter(function(k){ return k.charAt(0) === dm && String(st[k] || '').trim(); }).map(function(k){ return String(st[k]).trim(); });
   }
   function deptExpectHtml(info){
-    if(info.free) return '<div><b>AI 能力：</b>這門是興趣自選或其他共同課程，沒有共同課程委員會訂的 AI 目標，<b>由授課教師依課程內容自訂</b>。請在 ③ 勾選你真的會帶學生做的 AI 活動；不涉及 AI 也可以照常寫教學計畫表。</div>';
+    if(info.free) return '<div><b>AI 能力：</b>這門是興趣自選或其他共同課程，沒有共同課程委員會訂的 AI 目標，<b>由授課教師依課程內容自訂</b>。請在 ③ 勾選你真的會帶學生做的 AI 活動；不培養 AI 能力的課也可以照常寫教學計畫表。</div>';
     if(info.common) return deptExpectHtmlRaw(info).replace(/學系/g, '共同課程委員會');
     return deptExpectHtmlRaw(info);
   }
   function deptExpectHtmlRaw(info){
     if(!info.tag) return '<div><b>學系的期待：</b>學系還沒有標註這門課。</div>';
-    if(info.tag.ai === false || !info.dims) return '<div><b>學系的期待：</b>學系標註這門課<b>不涉及 AI</b>。若你的課實際有 AI 活動，請與學系聯繫。</div>';
+    if(info.tag.ai === false || !info.dims) return '<div><b>學系的期待：</b>學系標註這門課<b>不培養 AI 能力</b>。若你的課實際有 AI 活動，請與學系聯繫。</div>';
     var ds = ['A','B','C','D'].filter(function(dm){ return (info.dims[dm] || 0) >= 1; }).sort(function(a, b){ return info.dims[b] - info.dims[a]; });
-    if(!ds.length) return '<div><b>學系的期待：</b>學系標註涉及 AI，但還沒有勾選能力等級。</div>';
+    if(!ds.length) return '<div><b>學系的期待：</b>學系標註培養 AI 能力，但還沒有勾選能力等級。</div>';
     return '<div><b>學系希望這門課培養的 AI 能力：</b></div>' + ds.map(function(dm){
       var st = dimStmts(info.tag, dm);
       return '<div class="co-exp"><div><b>' + DIM_NAME[dm] + '</b><span class="co-lv">' + LEVEL_PLAIN[info.dims[dm]] + '</span></div>' +
@@ -5241,7 +5241,7 @@
   function notifyTeacherText(g){
     var hello = g.name.charAt(0) === '（' ? '老師您好：' : g.name + ' 老師您好：';
     var L = [hello, '',
-      '本系下列 ' + EVAL.label + ' 課程經學系標註涉及 AI 能力，請老師於 116 年 2 月 22 日前完成教學計畫表，把課程中「實際會做」的 AI 學習活動寫進教學目標、授課方式與成績評定。', ''];
+      '本系下列 ' + EVAL.label + ' 課程經學系標註培養 AI 能力，請老師於 116 年 2 月 22 日前完成教學計畫表，把課程中「實際會做」的 AI 學習活動寫進教學目標、授課方式與成績評定。', ''];
     g.rows.forEach(function(r){ L.push('・' + r.name + (r.d116 ? '（116 學年度起刪除，本學期仍請寫清楚）' : '') + '：' + teacherLink(r.code)); });
     L.push('', '點連結會直接打開這門課，學系希望培養的 AI 能力已列在頁面上，AI 會陪伴您寫教學計畫表（免登入，兼任老師也能用）。',
       '若課程實際上沒有相關 AI 活動，請與學系聯繫。謝謝老師！', '', currentDept);
@@ -5264,11 +5264,11 @@
     loadDraft(planSel.track);
     var rows = notifyRows(), imp = evalImported();
     var cur = rows.filter(function(r){ return r.sy && r.sy.cur; }), curHit = cur.filter(function(r){ return r.hits.length; });
-    var h = '<div class="pl-sum">' + EVAL.label + ' 預計開課中，學系標註「涉及 AI」的課：<b>' + rows.length + '</b> 門</div>' +
+    var h = '<div class="pl-sum">' + EVAL.label + ' 預計開課中，學系標註「培養 AI 能力」的課：<b>' + rows.length + '</b> 門</div>' +
       '<div class="hint" style="margin:4px 0 0;"><b>大綱進度：</b>' + (imp ? EVAL.label + ' 大綱已匯入 <b>' + cur.length + '</b>／' + rows.length + ' 門，其中初篩命中 <b>' + curHit.length + '</b> 門。' :
         EVAL.label + ' 開課資料尚未匯入課程主檔；匯入後這裡會自動顯示每門課的大綱是否已寫好、是否通過初篩。下表暫以最近一次開課的大綱判斷。') + '</div>';
     if(rows.some(function(r){ return !r.tch.cur; })) h += '<div class="hint" style="margin:4px 0 0;"><b>授課教師：</b>課程主檔每天同步；' + EVAL.label + ' 排課資料進來後會自動換成新學期的老師。標 ⚠ 的課還沒有 ' + EVAL.label + ' 排課資料，顯示的是最近一次開課的老師，請學系依 ' + EVAL.label + ' 排課確認後再寄。</div>';
-    if(!rows.length){ el.innerHTML = h + '<div class="hint">目前沒有標註涉及 AI 的 ' + EVAL.label + ' 課程。請先在下方完成科目標註。</div>'; return; }
+    if(!rows.length){ el.innerHTML = h + '<div class="hint">目前沒有標註培養 AI 能力的 ' + EVAL.label + ' 課程。請先在下方完成科目標註。</div>'; return; }
     h += '<div class="table-wrap" style="max-height:none;margin-top:8px;"><table class="ts-tbl"><thead><tr><th>科目</th><th>學系（A/B/C/D）</th><th>授課教師</th><th>大綱狀態</th></tr></thead><tbody>' +
       rows.map(function(r){
         var st = !r.sy ? '<span class="ts-flag" style="display:inline;">尚無大綱</span>' :
@@ -5645,7 +5645,7 @@
       renderSubjectAi(rec); renderDimGroups(rec); renderEvidence(rec); renderRadar(rec); if(typeof updateRatingProgress === 'function') updateRatingProgress(rec);
       var gapN = renderChefGap(rec, o);
       msg.className = 'chef-msg ok';
-      msg.textContent = rec.aiInvolved === false ? '課程標註助手判斷本課程不涉及 AI。請確認後存檔。' :
+      msg.textContent = rec.aiInvolved === false ? '課程標註助手判斷本課程不培養 AI 能力。請確認後存檔。' :
         '已帶入：等級 ' + nR + ' 項、具體能力表述 ' + nS + ' 則、教學與評量方式 ' + nE + ' 則（已填的內容未覆蓋）。請逐項確認再按「確認標註」。' +
         (gapN ? ' 有 ' + gapN + ' 項規劃等級大綱還沒寫，下方列出教法建議；存檔後授課教師的AI 同事會看到。' : '') +
         (Array.isArray(o['待確認']) && o['待確認'].length ? ' 課程標註助手提醒待確認：' + o['待確認'].join('；') : '');
@@ -6771,7 +6771,7 @@
     var kpi = function(k, v, d, col){ return '<div class="stat-tile"><div class="slabel">' + k + '</div><div class="sval"' + (col ? ' style="color:' + col + '"' : '') + '>' + v + '</div><div class="scap">' + d + '</div></div>'; };
     h += '<div class="stat-row">' +
       kpi('已盤點科目', st.tagged + '<small>／' + st.total + '</small>', '盤點率 ' + Math.round(st.tagged / st.total * 100) + '%') +
-      kpi('涉及 AI 科目', st.ai, st.tagged ? '占已盤點 ' + Math.round(st.ai / st.tagged * 100) + '%' : '尚未盤點') +
+      kpi('培養 AI 能力科目', st.ai, st.tagged ? '占已盤點 ' + Math.round(st.ai / st.tagged * 100) + '%' : '尚未盤點') +
       (lvl === 'all' ? kpi('學院／學系', T.order.length + '<small>／</small>' + T.order.reduce(function(n, c){ return n + Object.keys(T.tree[c].depts).length; }, 0), '有課程計畫表者') :
         lvl === 'col' ? kpi('學系／學程', kids.length, escapeHtml(S.college)) :
         kpi('必修涵蓋', INDICATORS.filter(function(i){ return cv[i.code].st === 'ok'; }).length + '<small>／11</small>', '11 項核心能力')) +
@@ -7649,7 +7649,7 @@
       '<div class="ind-mx-legend">已計入全校共同課程（標示「全校共同」；選修組取組內最低等級）。✓ 已有支撐（2門以上達3級）　△ 支撐偏弱（1門）　✕ 能力缺口／未涵蓋　— 該職缺未要求此能力　「必」「加」為依能力指標設定的必要／加分。「缺口職缺數」愈高，代表愈多職缺共同缺少此能力，可優先考慮開課或調整課程。</div>';
   }
   // ---- 依課程設定的職缺 ----
-  function statusLabel(st){ return st === 'done' ? '已盤點' : (st === 'no-ai' ? '不涉及AI' : (st === 'draft' ? '草稿' : '未盤點')); }
+  function statusLabel(st){ return st === 'done' ? '已盤點' : (st === 'no-ai' ? '不培養 AI 能力' : (st === 'draft' ? '草稿' : '未盤點')); }
   function jobCourses(job){
     var ids = job.courses || [], map = {}, seen = {};
     deptCourses().concat(planPseudoCourses(false)).forEach(function(c){ map[c.id] = c; });
@@ -7670,7 +7670,7 @@
     if(!cs.length && !po.length) return '尚未勾選課程。';
     var cnt = {done:0, noai:0, other:0};
     cs.forEach(function(c){ var st = statusOf(c); if(st === 'done') cnt.done++; else if(st === 'no-ai') cnt.noai++; else cnt.other++; });
-    return '已選 <b>'+(cs.length + po.length)+'</b> 門（已盤點 '+cnt.done+'、不涉及AI '+cnt.noai+'、未盤點 '+cnt.other+(po.length ? '、尚未開課 '+po.length : '')+'）：' +
+    return '已選 <b>'+(cs.length + po.length)+'</b> 門（已盤點 '+cnt.done+'、不培養 AI 能力 '+cnt.noai+'、未盤點 '+cnt.other+(po.length ? '、尚未開課 '+po.length : '')+'）：' +
       cs.map(function(c){ return escapeHtml(c.name) + (c.teacher ? '（'+escapeHtml(c.teacher)+'）' : ''); })
         .concat(po.map(function(it){ return escapeHtml(it.name) + '（尚未開課）'; })).join('、');
   }
@@ -7800,7 +7800,7 @@
     var cnt = {good:0, warn:0, crit:0};
     g.rows.forEach(function(r){ cnt[r.level.cls]++; });
     return '<details class="ind-gap-job"><summary>'+escapeHtml(g.job.title || '（未命名職缺）')+'<span class="hint" style="margin-left:8px;font-weight:600;">'+dir.short+'・依課程</span></summary>' +
-      '<div class="ind-gap-sum">所選 '+(g.courses.length + (g.st.none || 0))+' 門課（已盤點 '+g.st.done+'、不涉及AI '+g.st.noai+'、未盤點 '+g.st.other+(g.st.none ? '、尚未開課 '+g.st.none : '')+'）；11 項能力：已有支撐 '+cnt.good+'、支撐偏弱 '+cnt.warn+'、未涵蓋 '+cnt.crit+'</div>' +
+      '<div class="ind-gap-sum">所選 '+(g.courses.length + (g.st.none || 0))+' 門課（已盤點 '+g.st.done+'、不培養 AI 能力 '+g.st.noai+'、未盤點 '+g.st.other+(g.st.none ? '、尚未開課 '+g.st.none : '')+'）；11 項能力：已有支撐 '+cnt.good+'、支撐偏弱 '+cnt.warn+'、未涵蓋 '+cnt.crit+'</div>' +
       (g.st.other ? '<div class="hint">有 '+g.st.other+' 門所選課程尚未完成盤點，結果可能低估實際涵蓋。</div>' : '') +
       (g.useNeed ? '<div class="hint">判讀：課程最高關聯度 &lt; 本職業需求程度 → 缺口（與「課程能力對照表」Excel 相同）。</div>' :
         '<div class="hint">尚未設定本職業的 AI 能力需求，以下暫依「達 3 級課程數」判讀；展開編輯可設定需求程度。</div>') +
