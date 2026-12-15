@@ -308,7 +308,8 @@
     background:transparent;color:var(--ink-2);cursor:pointer;margin-bottom:-2px;}
   .dept-tabs button:hover{background:var(--grid);}
   .dept-tabs button.active{background:var(--surface);color:var(--ink);border-color:var(--border);border-bottom:2px solid var(--surface);}
-  #deptContent:not([data-tab="main"]) .tab-main, #deptContent:not([data-tab="comp"]) .tab-comp,
+  #deptContent:not([data-tab="main"]) .tab-main, #deptContent:not([data-tab="comp"]) .tab-comp, #deptContent:not([data-tab="abil"]) .tab-abil,
+  #deptContent[data-common="1"] #mapCard,
   #deptContent[data-common="1"] #compCard, #deptContent[data-common="1"] #industryCard > :not(#industryJobs){display:none !important;}
   #deptContent:not([data-tab="ind"]):not([data-tab="comp"]) .tab-ind, #deptContent:not([data-tab="draft"]) .tab-draft, #deptContent:not([data-tab="coach"]) .tab-coach{display:none !important;}
   .coach-step{border:1px solid var(--line,#e3e3e3);border-radius:10px;padding:10px 12px;margin-top:10px;}
@@ -905,6 +906,7 @@
           <button type="button" data-tab="main" class="active">課程盤點（補標）</button>
           <button type="button" data-tab="ind" style="display:none !important;">產業對接</button>
           <button type="button" data-tab="comp">AI 賦能課程地圖</button>
+          <button type="button" data-tab="abil">專業 AI 能力</button>
           <button type="button" data-tab="coach">授課教師：教學計畫表</button>
         </div>
         <div class="chip-toggle tab-main" id="deptModeSel" style="display:none;">
@@ -953,9 +955,15 @@
               <div id="planBody"><div class="hint">課程計畫表讀取中…</div></div>
             </div>
 
-            <div class="card mode-plan tab-comp" id="compCard">
-              <div class="card-head"><h3>2. 專業 AI 能力與承載課程</h3></div>
-              <div class="hint">列出本系 3～6 項專業 AI 能力，勾選各層次的承載課程；完成後產生地圖。</div>
+            <div class="card mode-plan tab-comp" id="mapCard">
+              <div class="card-head"><h3>2. 產生地圖</h3></div>
+              <div class="hint">依步驟 1 各職業勾選的課程，產生本系 AI 賦能課程地圖（四年課程＋職涯路徑一覽）。</div>
+              <div class="cm-bar" style="margin-top:6px;"><button type="button" class="btn primary" id="cmOpen" data-view="1">🗺️ 產生 AI 賦能課程地圖</button><span class="hint" style="margin:0;">可列印或下載。</span></div>
+            </div>
+
+            <div class="card mode-plan tab-abil" id="compCard">
+              <div class="card-head"><h3>專業 AI 能力與承載課程</h3></div>
+              <div class="hint">列出本系 3～6 項專業 AI 能力，勾選各層次的承載課程。</div>
               <div class="hint" id="compSync" style="margin:-2px 0 6px;font-size:11.5px;"></div>
               <div class="pl-src" id="compSrc"></div>
               <div id="compBody"></div>
@@ -1682,10 +1690,10 @@
   var state = loadState();
   var currentYear = '115';
   var currentDept = '';
-  var VIEW = (function(){ try{ var v = new URLSearchParams(location.search).get('view'); return ['plan','tag','ind','comp','dash','teacher'].indexOf(v) >= 0 ? v : ''; }catch(e){ return ''; } })();
+  var VIEW = (function(){ try{ var v = new URLSearchParams(location.search).get('view'); return ['plan','tag','ind','comp','abil','dash','teacher'].indexOf(v) >= 0 ? v : ''; }catch(e){ return ''; } })();
   if(VIEW){ document.documentElement.classList.add('view-mode', 'view-' + VIEW); } else { document.documentElement.classList.add('home-mode'); }
   document.addEventListener('click', function(e){ if(e.target && e.target.id === 'hvFull'){ document.documentElement.classList.remove('home-mode'); window.scrollTo(0,0); } });
-  var VIEW_TAB = {plan:'draft', tag:'main', ind:'ind', comp:'comp', teacher:'coach'};
+  var VIEW_TAB = {plan:'draft', tag:'main', ind:'ind', comp:'comp', abil:'abil', teacher:'coach'};
   var LAST_DEPT_KEY = 'aiCourseAudit_lastDept_v1';  // 各頁共用：記住上次選的系所（只是方便，不存任何填寫資料）
   var currentCourseId = null;
   var reqFilterVal = 'all';
@@ -3591,18 +3599,19 @@
     var box = document.getElementById('deptContent');
     if(!box) return;
     var compOk = isPlanMode() && planTracks().some(function(t){ return !isProgTrack(t); }), prev = deptTab;
-    deptTab = ((deptTabWant === 'comp' || deptTabWant === 'draft') && !compOk) ? 'main' : deptTabWant;
+    deptTab = ((deptTabWant === 'comp' || deptTabWant === 'abil' || deptTabWant === 'draft') && !compOk) ? 'main' : deptTabWant;
     if(prev !== deptTab && deptTab === 'draft') setTimeout(renderDraftCard, 0);
     if(prev !== deptTab && deptTab === 'coach') setTimeout(renderCoach, 0);
     box.setAttribute('data-tab', deptTab);
     Array.prototype.forEach.call(document.querySelectorAll('#deptTabs button'), function(b){
-      b.style.display = ((b.dataset.tab === 'comp' || b.dataset.tab === 'draft') && !compOk) ? 'none' : '';
+      b.style.display = ((b.dataset.tab === 'comp' || b.dataset.tab === 'abil' || b.dataset.tab === 'draft') && !compOk) ? 'none' : '';
       b.classList.toggle('active', b.dataset.tab === deptTab);
     });
   }
   function setDeptTab(t){
     deptTabWant = t; renderDeptTabs();
-    if(t === 'comp' && typeof renderCompCard === 'function'){ renderCompCard(); renderIndustryJobs(); renderIndustryGap(); }
+    if(t === 'comp'){ renderIndustryJobs(); renderIndustryGap(); if(currentDept && !COMPS[currentDept]) loadComps(currentDept); }
+    if(t === 'abil' && typeof renderCompCard === 'function') renderCompCard();
     if(t === 'ind'){ renderIndustryJobs(); renderIndustryGap(); }
     if(t === 'draft') renderDraftCard();
     if(t === 'coach'){ renderCoach(); if(planSel.track && isPlanMode() && typeof ensureSylFor === 'function') ensureSylFor(planSel.track); renderNotifyCard(); }
@@ -5835,7 +5844,7 @@
       if(x && x.data && currentDept && isPlanMode()){
         if(!planYearPicked && track === planSel.track && planSel.year === DRAFT_BASE) planSel.year = DRAFT_YEAR;  // 有 116 草稿時，預設在 116 標註
         renderPlanCard(); renderPlanRadar(); renderPlanProgress();
-        if(deptTab === 'comp') renderCompCard();
+        if(deptTab === 'abil') renderCompCard();
         if(deptTab === 'ind'){ renderIndustryJobs(); renderIndustryGap(); }
       } };
     var fail = function(){ draftLoading[key] = false; DRAFTS[key] = {error:true}; renderDraftCard(); hmSoon(); };
@@ -6464,7 +6473,8 @@
     var B = {
       plan:['116 課程架構調整（系主任、執秘）', '調整必修、選修與學分 → 確認存檔 → 匯出課程計畫表。', '下一步：課程盤點'],
       tag:['課程盤點（系主任、執秘）', '之前標過的一鍵沿用，只補標還沒標過的科目；可隨時修改。', '下一步：AI 賦能課程地圖'],
-      comp:['AI 賦能課程地圖（系主任、執秘）', '1. 列出職業 → 2. 專業 AI 能力與承載課程 → 3. 產生地圖。', '完成 🎉'],
+      comp:['AI 賦能課程地圖（系主任、執秘）', '1. 列出職業 → 2. 產生地圖。', '完成 🎉'],
+      abil:['專業 AI 能力（系主任、執秘）', '列出本系 3～6 項專業 AI 能力，各寫三個發展層次，再勾選承載課程（下一階段）。', ''],
       ind:['AI 賦能課程地圖（系主任、執秘）', '產業對接已併入「AI 賦能課程地圖」，請改用該頁。', ''],
       teacher:['授課教師｜教學計畫表', '依學系的 AI 標註寫教學目標、授課方式、成績評定 → 預評分數 → 下載上傳學校系統。寫好的內容下學年可沿用。', ''],
       dash:['進度總覽', '依科目追蹤各學系三件事做到哪裡：課程架構調整、課程盤點、AI 賦能課程地圖。學系不需要操作這一頁。', '']
@@ -6507,6 +6517,7 @@
     var h = careerTpl();
     var th = document.documentElement.getAttribute('data-theme');
     if(th) h = h.replace('<html lang="zh-Hant">', '<html lang="zh-Hant" data-theme="' + th + '">');
+    if(!x.data.comp.length) h = h.replace('藍字為修完此職業的課程後可培養的本系專業 AI 能力；滑過能力名稱可看由哪些課程培養，以及對應的核心能力代碼。', '');
     return h.split('__DEPT__').join(escapeHtml(x.dept)).split('__YEAR__').join(DRAFT_YEAR).split('__SNAP__').join(escapeHtml(x.snap))
       .replace('__DATA__', function(){ return esc(x.data); }).replace('__IV__', function(){ return esc(x.iv); });
   }
@@ -6738,7 +6749,7 @@
         var jobs = null; [DRAFT_BASE, DRAFT_YEAR].some(function(y){ var x = industryState[y + '||' + d]; if(x){ jobs = x; return x.length > 0; } return false; });
         if(!jobs){ pend++; loadIndustryFromCloud(DRAFT_BASE, d); }
         var nc = cp ? cp.filter(function(a){ return a && a.name; }).length : null, nj = jobs ? jobs.filter(function(j){ return j.title; }).length : null;
-        rows.push({col:c, dept:d, ds:ds, dk:dk, ck:ck, tx:tx, ttodo:ttodoN, s16:s16, s15:s15, nc:nc, nj:nj, map:(dk === 'ok' || dk === 'ele') && nc > 0});
+        rows.push({col:c, dept:d, ds:ds, dk:dk, ck:ck, tx:tx, ttodo:ttodoN, s16:s16, s15:s15, nc:nc, nj:nj, map:(dk === 'ok' || dk === 'ele') && (compPhase2() ? nc > 0 : nj > 0)});
       });
     });
     var cnt = function(f){ return rows.filter(f).length; };
@@ -6750,9 +6761,9 @@
       tile(DRAFT_YEAR + ' 課程架構已確認', cnt(function(r){ return r.dk === 'ok'; }) + '<small>／' + rows.length + '</small>', '編輯中 ' + cnt(function(r){ return r.dk === 'ele'; }) + '・未建立 ' + cnt(function(r){ return r.dk === 'none'; }) + (cnt(function(r){ return r.ck.length; }) ? '・<b style="color:var(--critical)">學分檢核不符 ' + cnt(function(r){ return r.ck.length; }) + ' 系</b>' : '') +
         (cnt(function(r){ return r.ttodo; }) ? '・<b style="color:#a06600">畢業條件說明待確認 ' + cnt(function(r){ return r.ttodo; }) + ' 系</b>' : '')) +
       tile(DRAFT_YEAR + ' 科目盤點完成', cnt(function(r){ return r.s16.total && r.s16.tagged >= r.s16.total; }) + '<small>／' + rows.length + '</small>', '已盤點科目 ' + rows.reduce(function(n, r){ return n + r.s16.tagged; }, 0) + '／' + rows.reduce(function(n, r){ return n + r.s16.total; }, 0)) +
-      tile('可產生 AI 賦能課程地圖', cnt(function(r){ return r.map; }) + '<small>／' + rows.length + '</small>', '已有 ' + DRAFT_YEAR + ' 計畫表且已建立專業 AI 能力') + '</div>';
+      tile('可產生 AI 賦能課程地圖', cnt(function(r){ return r.map; }) + '<small>／' + rows.length + '</small>', '已有 ' + DRAFT_YEAR + ' 計畫表且' + (compPhase2() ? '已建立專業 AI 能力' : '已列出職業')) + '</div>';
     h += '<div class="card"><div class="card-head"><h3>各學系進度</h3></div><div class="hint">依科目計算（一個學科代碼一筆），與首頁儀表板同一套資料。' + (pend ? '還有部分資料讀取中，表格會陸續更新…' : '') + '</div>' +
-      '<div class="table-wrap" style="max-height:none;"><table class="pv-tbl"><thead><tr><th>學院</th><th>學系</th><th>課程架構調整<br><small>' + DRAFT_YEAR + ' 計畫表</small></th><th>課程盤點<br><small>' + DRAFT_YEAR + ' 已盤點科目</small></th><th><small>參考：' + DRAFT_BASE + ' 已盤點</small></th><th>AI 賦能課程地圖<br><small>職業／專業 AI 能力</small></th></tr></thead><tbody>' +
+      '<div class="table-wrap" style="max-height:none;"><table class="pv-tbl"><thead><tr><th>學院</th><th>學系</th><th>課程架構調整<br><small>' + DRAFT_YEAR + ' 計畫表</small></th><th>課程盤點<br><small>' + DRAFT_YEAR + ' 已盤點科目</small></th><th><small>參考：' + DRAFT_BASE + ' 已盤點</small></th><th>AI 賦能課程地圖<br><small>' + (compPhase2() ? '職業／專業 AI 能力' : '職業') + '</small></th></tr></thead><tbody>' +
       rows.map(function(r){
         var p16 = pct(r.s16);
         return '<tr><td>' + escapeHtml(r.col) + '</td><th>' + escapeHtml(r.dept) + '</th>' +
@@ -6761,7 +6772,7 @@
             (r.tx.length ? '<div style="margin-top:4px;font-size:12px;line-height:1.5;color:' + (r.ttodo ? '#a06600' : 'var(--ink-2)') + ';">📝 畢業條件說明：' + escapeHtml(r.tx.join('；')) + '</div>' : '') + '</td>' +
           '<td><div class="pv-prog"><i><u style="width:' + p16 + '%"></u></i><span>' + r.s16.tagged + '／' + r.s16.total + '</span></div></td>' +
           '<td class="pv-sm">' + r.s15.tagged + '／' + r.s15.total + '</td>' +
-          '<td>' + (r.nj === null || r.nc === null ? '<span class="hint" style="margin:0;">讀取中…</span>' : '職業 ' + r.nj + '・能力 ' + r.nc + (r.map ? ' <span class="cv-pill cv-ok">可產生</span>' : '')) + '</td></tr>';
+          '<td>' + (r.nj === null || r.nc === null ? '<span class="hint" style="margin:0;">讀取中…</span>' : '職業 ' + r.nj + (compPhase2() ? '・能力 ' + r.nc : '') + (r.map ? ' <span class="cv-pill cv-ok">可產生</span>' : '')) + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
     body.innerHTML = h;
     clearTimeout(pvT); if(pend && ++pvTry < 30) pvT = setTimeout(renderProgView, 1500);
@@ -6856,13 +6867,15 @@
     var x = careerData(S.dept, S.track);
     if(x.wait){ if(++hmTry > 40){ box.innerHTML = '<div class="hm-empty">讀取逾時，請重新整理頁面。</div>'; return; } hmTimer = setTimeout(hmLoadMap, 800); return; }
     if(x.err){ box.innerHTML = '<div class="hm-empty">尚未產生：本系還沒有 ' + DRAFT_YEAR + ' 學年度課程計畫表（請先完成「課程架構調整」）。</div>'; return; }
-    if(!x.data.comp.length){ box.innerHTML = '<div class="hm-empty">尚未產生：本系還沒建立專業 AI 能力與承載課程（請到「AI 賦能課程地圖」頁建立）。</div>'; return; }
+    if(compPhase2() ? !x.data.comp.length : !x.data.jobs.length){ box.innerHTML = '<div class="hm-empty">尚未產生：' + (compPhase2() ? '本系還沒建立專業 AI 能力與承載課程' : '本系還沒列出職業') + '（請到「AI 賦能課程地圖」頁建立）。</div>'; return; }
     box.innerHTML = '<div class="hm-tools"><button type="button" class="btn" id="hmBig" data-view="1">放大／列印／下載</button></div><iframe class="hm-map" id="hmFrame" title="AI 賦能課程地圖"></iframe>';
     document.getElementById('hmFrame').srcdoc = careerHtml(x);
     document.getElementById('hmBig').onclick = function(){ openCareerMap(careerData(S.dept, S.track)); };
   }
-  (function(){ var ic = document.getElementById('industryCard'), cc = document.getElementById('compCard'); if(ic && cc && cc.parentNode) cc.parentNode.insertBefore(ic, cc); })();  // ③ 地圖頁：先列職業，再列專業 AI 能力
+  (function(){ var ic = document.getElementById('industryCard'), cc = document.getElementById('mapCard'); if(ic && cc && cc.parentNode) cc.parentNode.insertBefore(ic, cc); })();  // ③ 地圖頁：先列職業，再列專業 AI 能力
   /* ---------- 專業 AI 能力地圖 ---------- */
+  // AI 賦能課程地圖先以「職業別」產生；專業 AI 能力獨立在「專業 AI 能力」頁（?view=abil）。改為 true 時，進度總覽與首頁改以「已建立專業 AI 能力」判斷可否產生
+  function compPhase2(){ return false; }
   var COMP_LEVELS = ['層次一（基礎）', '層次二（進階）', '層次三（整合）'];
   var COMP_EIGHT = ['問題定義與分析','資訊查證與批判判斷','AI協作與提示設計','專業知識與AI產出的交叉驗證','跨域合作與複雜問題解決','創意發想','敘事表達與溝通協作','學習反思與自主學習'];
   var COMP_TEMPLATE_DEPT = '會計學系';
@@ -7100,7 +7113,6 @@
       '<li><b>勾選承載課程</b>：每個層次勾選培養它的課程。系統會檢查哪個層次還沒有課程，以及層次與年級順序是否合理。</li></ol>' +
       '<div style="margin-top:4px;">不確定怎麼寫，可以先看「' + COMP_TEMPLATE_DEPT + '範本」（教務處依該系 SE0201 學生核心能力草擬，承載課程由學系勾選）。</div></details>';
     var nCore = deptCore(currentDept).length;
-    var cmBar = '<div class="cm-bar" style="margin-top:14px;"><b>3. 產生地圖</b><button type="button" class="btn primary" id="cmOpen" data-view="1">🗺️ 產生 AI 賦能課程地圖</button><span class="hint" style="margin:0;">可列印或下載。</span></div>';
     var html = guide + '<div class="chef-box" style="margin-top:10px;"><div class="chef-head">🧑‍🍳 專業 AI 能力起草助手（AI 建議草稿）</div>' +
       '<div class="hint" style="margin:0;">把本系' + (nCore ? '學生核心能力（' + nCore + ' 項，取自 SE0201）、' : '') + '課程、AI 標註與產業對接職業複製給學校帳號的 Gemini，取得 3～6 項專業 AI 能力草稿。貼回後新增為「AI建議草稿」，<b>不覆蓋已有能力、不代勾承載課程</b>。</div>' +
       agentCardHtml('menu') + '<div class="chef-btns"><button type="button" class="btn" id="mdCopy" data-view="1">① 複製給專業 AI 能力起草助手</button>' +
@@ -7124,7 +7136,7 @@
         (tl ? (tl.length ? compMatrixHtml(tl, false).html : '<div class="hint">範本尚未建立。</div>') : '<div class="hint">讀取中…</div>') + '</div>';
       if(!tl) loadComps(COMP_TEMPLATE_DEPT);
     }
-    el.innerHTML = html + cmBar;
+    el.innerHTML = html;
     var dept = currentDept;
     bindMenuDesigner(dept, list);
     var touch = function(it){ if(String(it.status || '').indexOf('範本') === 0 || it.status === '學系確認') it.status = '學系填寫'; saveComps(dept); };
