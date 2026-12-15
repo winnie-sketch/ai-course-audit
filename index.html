@@ -448,6 +448,13 @@
   @media (prefers-color-scheme:dark){ .alert-warn{color:#fab219;} }
   :root[data-theme="dark"] .alert-warn{color:#fab219;}
 
+  .cmv-view{display:flex;flex-direction:column;gap:10px;}
+  .cmv-cat{font-weight:700;font-size:14px;margin-top:6px;padding-bottom:4px;border-bottom:2px solid var(--border);}
+  .cmv-blk{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface);}
+  .cmv-sub{font-size:12.5px;font-weight:700;color:var(--ink-2);margin-bottom:6px;}
+  .cmv-chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .cmv-chips .pl-sub{min-width:170px;}
+  .cmv-remark{white-space:pre-wrap;font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6;}
   .empty-state{padding:34px 20px;text-align:center;color:var(--muted);font-size:13px;border:1px dashed var(--border);border-radius:12px;}
   .empty-state b{color:var(--ink-2);}
 
@@ -1438,7 +1445,8 @@
     if(!PERM || PERM.admin) return true;   // 尚未取得權限資訊時交由後端把關
     dept = String(dept || '');
     if(!dept) return true;
-    return (PERM.depts || []).some(function(a){ return dept === a || dept.indexOf(a) === 0; });
+    // 高雄單位名稱以「（高雄）」結尾；臺北同名單位（例如「語言中心」）不因前綴相同而可編輯高雄（與後端 deptOk_ 一致）
+    return (PERM.depts || []).some(function(a){ return dept === a || (dept.indexOf(a) === 0 && !(/（高雄）$/.test(dept) && a.indexOf('高雄') < 0)); });
   }
   function showReadOnlyAlert(dept){
     var el = document.getElementById('roAlert');
@@ -3901,6 +3909,20 @@
     var rule = (PLAN_DATA.rules.filter(function(r){ return r['系所'] === planSel.track && r['入學學年度'] === planSel.year; })[0]) || {};
     var gradMin = (String(rule['學分數規範'] || '').match(/畢業總學分最低：(\d+)/) || [])[1];
 
+    function plChip(r, cat){
+          var code = r['學科代碼'];
+          if(!code || cat === '校必') return '<span class="pl-sub tg-gen" title="' + (r._common ? '興趣自選：由通識中心在單位頁依開課課號標註，或由授課教師在教學計畫表自訂' : '校訂必修由通識中心統一標註，學系不需標註') + '">' + escapeHtml(String(r['科目名稱']).replace(/^[A-Z0-9]{5}-/, '')) + '<small>' + r['學分'] + '</small></span>';
+          var k = tagKind(code), t = TAGS[code];
+          var marks = (r['上下對開'] === 'Y' ? '◎' : '') + (r['共同外系'] === 'Y' ? '＊' : '') + (r['新增'] === 'Y' ? '■' : '') + (r['修改'] === 'Y' ? '▲' : '');
+          var flag = k === 'pend' ? '<span class="pl-flag pend">待確認</span>' : (k === 'conf' ? '<span class="pl-flag conf">不一致</span>' : (k === 'draft' ? '<span class="pl-flag draft">草稿</span>' : ''));
+          var bars = (t && t.ai === true) ? '<div class="pl-bars">' + DIMENSIONS.map(function(d){
+            var mx = Math.max.apply(null, INDICATORS.filter(function(i){ return i.dim === d.id; }).map(function(i){ return t.ratings[i.code] || 0; }));
+            return '<i><u style="width:' + (mx / 5 * 100) + '%;background:' + dimColor(d.id) + '"></u></i>';
+          }).join('') + '</div>' : '';
+          var tip = r['科目名稱'] + '（' + code + '，' + r['學分'] + ' 學分）\n' + tagStatusLabel(code) + (t && t.srcTerm ? '（沿用 ' + t.srcTerm + ' ' + t.srcCode + '）' : '') + '\n點一下標註';
+          return '<span class="pl-sub click tg-' + k + (currentSubject === code ? ' sel' : '') + '" data-code="' + escapeHtml(code) + '" title="' + escapeHtml(tip) + '">' +
+            '<span class="pl-nm">' + escapeHtml(marks + r['科目名稱']) + '</span><small>' + r['學分'] + '</small>' + flag + bars + '</span>';
+    }
     var html = '<div class="pl-bar">';
     if(tracks.length > 1){
       html += '<div class="chip-toggle" id="planTrackSel">' + tracks.map(function(t){
@@ -3911,6 +3933,27 @@
     html = '<div class="dr-ytabs" id="planYearSel">' + years.slice().sort().map(function(y){
       return '<button type="button" data-view="1" data-val="' + y + '" class="' + (y === planSel.year ? 'on' : '') + '">' + y + ' 學年度</button>';
     }).join('') + '</div>' + html;
+    if(isCommonDept(planSel.track)){   // 共同課程：依「共同課程學分說明」的分區呈現，不套年級學期格子
+      var cdat = commonData(commonCampusOf(planSel.track), planSel.year), lastCat = '';
+      html += '<div class="tag-note" style="margin:0 0 8px;"><b>點任一科目即可標註。</b>共同課程依「' + escapeHtml(cdat.title || '共同課程學分說明') + '」分區列出，不分年級與上下學期。</div>';
+      html += '<div class="cmv-view">' + cdat.blocks.map(function(b){
+        var rs = b.rows.filter(function(r){ return !r.del; });
+        if(!rs.length) return '';
+        var head = (b.cat !== lastCat ? '<div class="cmv-cat">' + escapeHtml(b.cat) + '</div>' : ''); lastCat = b.cat;
+        var sub = [b.group, b.pick, b.lit].filter(Boolean).map(escapeHtml).join('・');
+        return head + '<div class="cmv-blk">' + (sub ? '<div class="cmv-sub">' + sub + '</div>' : '') +
+          '<div class="cmv-chips">' + rs.map(function(r){
+            var pr = {'科目名稱':r.name, '學分':String(parseInt(r.credits, 10) || 0), '學科代碼':b.domain ? '' : (r.code || ''), '上下對開':'', '共同外系':'', '新增':r.isNew ? 'Y' : '', '修改':'', _common:true};
+            return plChip(pr, b.cat);
+          }).join('') + '</div>' + (b.remark ? '<div class="cmv-remark">' + escapeHtml(b.remark) + '</div>' : '') + '</div>';
+      }).join('') + '</div>';
+      if((cdat.notes || []).length) html += '<details class="rubric-details" style="margin-top:10px;"><summary>附註（共同課程學分說明）</summary><div class="pl-rules">' + cdat.notes.map(function(n, i){ return (i + 1) + '. ' + escapeHtml(n); }).join('\n') + '</div></details>';
+      html += '<div class="pl-legend"><span class="pl-sub tg-ok">已確認</span><span class="pl-sub tg-noai">已確認・不培養 AI 能力</span><span class="pl-sub tg-pend">沿用待確認</span><span class="pl-sub tg-conf">結果不一致</span><span class="pl-sub tg-none">未標註／草稿</span><span class="pl-sub tg-gen">興趣自選領域</span><span>科目下方 4 條色帶依序為 A／B／C／D 面向的最高等級；數字＝學分。</span></div>' +
+        '<div class="hint" style="margin-top:6px;">興趣自選：由通識中心在單位頁依開課課號標註，或由授課教師在教學計畫表自訂。</div>';
+      el.innerHTML = html;
+      bindPlanCard_(el);
+      return;
+    }
     if(isDraftYear(planSel.track, planSel.year)){
       var dr = (DRAFTS[DRAFT_YEAR + '||' + planSel.track] || {}).data || {};
       if(!gradMin && dr.rules && dr.rules.total) gradMin = dr.rules.total;
@@ -3928,20 +3971,7 @@
       html += '<tr><td class="cat">' + escapeHtml(PLAN_CAT_LABEL[cat] || cat) + (cat === '校必' ? '<div style="font-weight:400;font-size:11px;color:var(--muted);">免標註</div>' : '') + '</td>' + cols.map(function(col){
         var inCell = catRows.filter(function(r){ return r['年級'] + r['學期'] === col; });
         if(cat !== '系選') inCell.forEach(function(r){ colCredits[col] = (colCredits[col] || 0) + (Number(r['學分']) || 0); });
-        return '<td class="cell">' + inCell.map(function(r){
-          var code = r['學科代碼'];
-          if(!code || cat === '校必') return '<span class="pl-sub tg-gen" title="' + (r._common ? '興趣自選依各領域開課科目另行標註' : '校訂必修由通識中心統一標註，學系不需標註') + '">' + escapeHtml(String(r['科目名稱']).replace(/^[A-Z0-9]{5}-/, '')) + '<small>' + r['學分'] + '</small></span>';
-          var k = tagKind(code), t = TAGS[code];
-          var marks = (r['上下對開'] === 'Y' ? '◎' : '') + (r['共同外系'] === 'Y' ? '＊' : '') + (r['新增'] === 'Y' ? '■' : '') + (r['修改'] === 'Y' ? '▲' : '');
-          var flag = k === 'pend' ? '<span class="pl-flag pend">待確認</span>' : (k === 'conf' ? '<span class="pl-flag conf">不一致</span>' : (k === 'draft' ? '<span class="pl-flag draft">草稿</span>' : ''));
-          var bars = (t && t.ai === true) ? '<div class="pl-bars">' + DIMENSIONS.map(function(d){
-            var mx = Math.max.apply(null, INDICATORS.filter(function(i){ return i.dim === d.id; }).map(function(i){ return t.ratings[i.code] || 0; }));
-            return '<i><u style="width:' + (mx / 5 * 100) + '%;background:' + dimColor(d.id) + '"></u></i>';
-          }).join('') + '</div>' : '';
-          var tip = r['科目名稱'] + '（' + code + '，' + r['學分'] + ' 學分）\n' + tagStatusLabel(code) + (t && t.srcTerm ? '（沿用 ' + t.srcTerm + ' ' + t.srcCode + '）' : '') + '\n點一下標註';
-          return '<span class="pl-sub click tg-' + k + (currentSubject === code ? ' sel' : '') + '" data-code="' + escapeHtml(code) + '" title="' + escapeHtml(tip) + '">' +
-            '<span class="pl-nm">' + escapeHtml(marks + r['科目名稱']) + '</span><small>' + r['學分'] + '</small>' + flag + bars + '</span>';
-        }).join('') + '</td>';
+        return '<td class="cell">' + inCell.map(function(r){ return plChip(r, cat); }).join('') + '</td>';
       }).join('') + '</tr>';
     });
     html += '<tr class="tot"><td>必修學分</td>' + cols.map(function(c){ return '<td>' + (colCredits[c] || '') + '</td>'; }).join('') + '</tr>';
@@ -3955,7 +3985,9 @@
     }).join('\n\n');
     if(ruleHtml) html += '<details class="rubric-details" style="margin-top:10px;"><summary>學分規範與畢業條件（課程計畫表第 2 頁）</summary><div class="pl-rules">' + ruleHtml + '</div></details>';
     el.innerHTML = html;
-
+    bindPlanCard_(el);
+  }
+  function bindPlanCard_(el){
     Array.prototype.forEach.call(el.querySelectorAll('#planTrackSel button'), function(b){
       b.addEventListener('click', function(){ planSel.track = b.dataset.val; renderPlanCard(); renderPlanRadar(); renderPlanProgress(); });
     });
