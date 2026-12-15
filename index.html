@@ -3992,7 +3992,8 @@
       var rec = {year:year, name:t.name || '', ai:t.ai, ratings:ratings, evidence:Object.assign({}, ai ? (t.evidence || {}) : {}), stmt:Object.assign({}, ai ? (t.stmt || {}) : {}),
         st:'已確認', src:'學系填寫', srcCode:'', srcTerm:'', at:fmtTime(new Date())};
       TAGS[code] = rec; (TAGS_BY_YEAR[year] = TAGS_BY_YEAR[year] || {})[code] = rec;
-      var body = {type:'tag', fw:TAG_FW, code:code, dept:planSel.track, year:year, backfill:'', name:rec.name, aiInvolved:t.ai === true ? true : (t.ai === false ? false : null), ratings:ratings,
+      var sync = tagSyncYear(code, year); tagSyncLocal(code, rec, sync);
+      var body = {type:'tag', fw:TAG_FW, code:code, dept:planSel.track, year:year, backfill:'', sync:sync, name:rec.name, aiInvolved:t.ai === true ? true : (t.ai === false ? false : null), ratings:ratings,
         evidence:serializeEvidence(rec.evidence), stmt:rec.stmt, status:'已確認', auth:authToken()};
       var go = function(){ setTimeout(next, 120); };
       if(WEBAPP_URL) fetch(WEBAPP_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)}).then(go).catch(function(){ toast('雲端儲存失敗：' + rec.name); go(); });
@@ -5701,6 +5702,11 @@
           : (status === '草稿' ? '' : '<span style="margin-left:8px;">本系計畫表科目都已確認。</span>'));
     var nb = document.getElementById('tagNextBtn'); if(nb) nb.onclick = function(){ openSubject(nx); };
   }
+  // 116 標註同步回 115：同一學科代碼也在 115 學年度計畫表時，存 116 會一併更新 115（後端寫入來源「由116同步」）
+  function tagSyncYear(code, year){
+    return String(year) === DRAFT_YEAR && PLAN_DATA && PLAN_DATA.rows.some(function(r){ return !r._prog && !r._common && r['入學學年度'] === DRAFT_BASE && r['學科代碼'] === code; }) ? DRAFT_BASE : '';
+  }
+  function tagSyncLocal(code, rec, sync){ if(sync) (TAGS_BY_YEAR[sync] = TAGS_BY_YEAR[sync] || {})[code] = Object.assign({}, rec, {year:sync, src:'由' + rec.year + '同步'}); }
   function saveSubject(code, rec, status){
     if(isProgTrack(planSel.track) && progOwnerOf(code)){ toast('這門課由「' + progOwnerOf(code) + '」標註，學程不需另外標註'); return; }
     if(!authToken()){ needLogin('tag'); return; }
@@ -5716,10 +5722,12 @@
     TAGS[code] = {year:year, name:name, ai:rec.aiInvolved, ratings:Object.assign({}, ratings), evidence:Object.assign({}, rec.aiInvolved ? rec.evidence : {}), stmt:stmt,
       st:status, src:'學系填寫', srcCode:'', srcTerm:'', at:fmtTime(new Date())};
     (TAGS_BY_YEAR[year] = TAGS_BY_YEAR[year] || {})[code] = TAGS[code];
+    var sync = tagSyncYear(code, year); if(sync) backfill = '';
     if(backfill) (TAGS_BY_YEAR[backfill] = TAGS_BY_YEAR[backfill] || {})[code] = Object.assign({}, TAGS[code], {year:backfill, src:'由' + year + '回填'});
+    tagSyncLocal(code, TAGS[code], sync);
     if(WEBAPP_URL){
       fetch(WEBAPP_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'},
-        body: JSON.stringify({type:'tag', fw:TAG_FW, code:code, dept:planSel.track, year:year, backfill:backfill, name:name, aiInvolved:rec.aiInvolved, ratings:ratings,
+        body: JSON.stringify({type:'tag', fw:TAG_FW, code:code, dept:planSel.track, year:year, backfill:backfill, sync:sync, name:name, aiInvolved:rec.aiInvolved, ratings:ratings,
           evidence:serializeEvidence(rec.aiInvolved ? rec.evidence : {}), stmt:stmt, status:status, auth:authToken()})})
         .then(function(){ toast(status === '已確認' ? '已確認並存檔' : '草稿已存檔'); tagSaveDone(code, status, true); })
         .catch(function(){ toast('雲端儲存失敗，請稍後再試'); tagSaveDone(code, status, false); });
