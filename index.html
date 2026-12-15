@@ -454,6 +454,10 @@
   .cmv-sub{font-size:12.5px;font-weight:700;color:var(--ink-2);margin-bottom:6px;}
   .cmv-chips{display:flex;flex-wrap:wrap;gap:6px;}
   .cmv-chips .pl-sub{min-width:170px;}
+  .cmv-doms{display:flex;flex-direction:column;gap:6px;}
+  .cmv-dom{border:1px dashed var(--border);border-radius:8px;padding:6px 10px;}
+  .cmv-dom summary{cursor:pointer;}
+  .cmv-dom .cmv-chips{margin-top:8px;}
   .cmv-remark{white-space:pre-wrap;font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6;}
   .empty-state{padding:34px 20px;text-align:center;color:var(--muted);font-size:13px;border:1px dashed var(--border);border-radius:12px;}
   .empty-state b{color:var(--ink-2);}
@@ -2234,6 +2238,19 @@
   }
 
   function selectDept(dept){
+    // 課程架構調整：通識、語言、體育等共同課程委員會單位沒有自己的課程架構，自動切到該校區「共同課程（臺北／高雄）」
+    var cmNote = document.getElementById('cmRedirectNote'); if(cmNote) cmNote.remove();
+    if(dept && VIEW === 'plan' && collegeSel && collegeSel.value === '共同課程委員會' && !isCommonDept(dept)){
+      var cmTo = COMMON_DEPT[campusSel.value];
+      if(cmTo && Array.prototype.some.call(deptSel.options, function(o){ return o.value === cmTo; })){
+        deptSel.value = cmTo; selectDept(cmTo);
+        var box = document.getElementById('deptContent');
+        if(box){ var nt = document.createElement('div'); nt.id = 'cmRedirectNote'; nt.className = 'tag-note'; nt.style.margin = '0 0 10px';
+          nt.textContent = '通識、語言、體育的課程架構統一在「' + cmTo + '」調整，已從「' + dept + '」自動切換。';
+          box.insertBefore(nt, box.firstChild); }
+        return;
+      }
+    }
     currentDept = dept;
     currentCourseId = null;
     document.getElementById('courseDetailCard').style.display = 'none';
@@ -3734,6 +3751,22 @@
     });
     PLAN_DATA.rows = PLAN_DATA.rows.concat(add);
   }
+  // 興趣自選領域：後端從開課原始檔「開課備註」辨識每門通識課的領域（GET type=gendomains）
+  var GEN_DOM = null, genLoadState = '', cmvOpen = {};
+  function loadGenDomains(){
+    if(!WEBAPP_URL || genLoadState === 'loading' || genLoadState === 'ok') return;
+    genLoadState = 'loading';
+    var ok = function(d){ genLoadState = 'ok'; GEN_DOM = (d && d.rows) || []; if(currentDept && isCommonDept(currentDept)) renderPlanCard(); };
+    var fail = function(){ genLoadState = 'error'; GEN_DOM = []; };
+    fetch(WEBAPP_URL + (WEBAPP_URL.indexOf('?') < 0 ? '?' : '&') + 'type=gendomains', {credentials:'omit'})
+      .then(function(r){ return r.text(); }).then(function(t){ ok(JSON.parse(t)); }).catch(function(){ jsonp('type=gendomains', ok, fail, 30000); });
+  }
+  function genCourses(campus, domainName){   // [{code, name, unit, term}]
+    var dn = String(domainName || '').replace(/領域$/, ''), seen = {};
+    return (GEN_DOM || []).filter(function(r){ return r[3] === campus && r[2] === dn && !seen[r[0]] && (seen[r[0]] = 1); })
+      .map(function(r){ return {code:r[0], name:r[1], unit:r[4], term:r[5]}; });
+  }
+  function genNameOf(code){ var r = (GEN_DOM || []).filter(function(x){ return x[0] === code; })[0]; return r ? r[1] : ''; }
   function loadPrograms(){
     if(!WEBAPP_URL || progLoadState === 'loading') return;
     progLoadState = 'loading';
@@ -3942,14 +3975,23 @@
         var head = (b.cat !== lastCat ? '<div class="cmv-cat">' + escapeHtml(b.cat) + '</div>' : ''); lastCat = b.cat;
         var sub = [b.group, b.pick, b.lit].filter(Boolean).map(escapeHtml).join('・');
         return head + '<div class="cmv-blk">' + (sub ? '<div class="cmv-sub">' + sub + '</div>' : '') +
+          (b.domain ? '<div class="cmv-doms">' + rs.map(function(r){
+            if(!GEN_DOM){ loadGenDomains(); return '<div class="cmv-dom"><b>' + escapeHtml(r.name) + '</b> <span class="hint" style="margin:0;">科目讀取中…</span></div>'; }
+            var list = genCourses(commonCampusOf(planSel.track), r.name);
+            var done = list.filter(function(c){ var k = tagKind(c.code); return k === 'ok' || k === 'noai'; }).length;
+            return '<details class="cmv-dom" data-dom="' + escapeHtml(r.name) + '"' + (cmvOpen[r.name] ? ' open' : '') + '><summary><b>' + escapeHtml(r.name) + '</b><span class="hint" style="margin:0 0 0 8px;">' + list.length + ' 門・已確認 ' + done + '</span></summary>' +
+              (list.length ? '<div class="cmv-chips">' + list.map(function(c){
+                return plChip({'科目名稱':c.name, '學分':String(parseInt(r.credits, 10) || 0), '學科代碼':c.code, '上下對開':'', '共同外系':'', '新增':'', '修改':'', _common:true}, b.cat);
+              }).join('') + '</div>' : '<div class="hint" style="margin:6px 0 0;">開課原始檔中沒有這個領域的科目。</div>') + '</details>';
+          }).join('') + '</div>' :
           '<div class="cmv-chips">' + rs.map(function(r){
-            var pr = {'科目名稱':r.name, '學分':String(parseInt(r.credits, 10) || 0), '學科代碼':b.domain ? '' : (r.code || ''), '上下對開':'', '共同外系':'', '新增':r.isNew ? 'Y' : '', '修改':'', _common:true};
+            var pr = {'科目名稱':r.name, '學分':String(parseInt(r.credits, 10) || 0), '學科代碼':r.code || '', '上下對開':'', '共同外系':'', '新增':r.isNew ? 'Y' : '', '修改':'', _common:true};
             return plChip(pr, b.cat);
-          }).join('') + '</div>' + (b.remark ? '<div class="cmv-remark">' + escapeHtml(b.remark) + '</div>' : '') + '</div>';
+          }).join('') + '</div>') + (b.remark ? '<div class="cmv-remark">' + escapeHtml(b.remark) + '</div>' : '') + '</div>';
       }).join('') + '</div>';
       if((cdat.notes || []).length) html += '<details class="rubric-details" style="margin-top:10px;"><summary>附註（共同課程學分說明）</summary><div class="pl-rules">' + cdat.notes.map(function(n, i){ return (i + 1) + '. ' + escapeHtml(n); }).join('\n') + '</div></details>';
-      html += '<div class="pl-legend"><span class="pl-sub tg-ok">已確認</span><span class="pl-sub tg-noai">已確認・不培養 AI 能力</span><span class="pl-sub tg-pend">沿用待確認</span><span class="pl-sub tg-conf">結果不一致</span><span class="pl-sub tg-none">未標註／草稿</span><span class="pl-sub tg-gen">興趣自選領域</span><span>科目下方 4 條色帶依序為 A／B／C／D 面向的最高等級；數字＝學分。</span></div>' +
-        '<div class="hint" style="margin-top:6px;">興趣自選：由通識中心在單位頁依開課課號標註，或由授課教師在教學計畫表自訂。</div>';
+      html += '<div class="pl-legend"><span class="pl-sub tg-ok">已確認</span><span class="pl-sub tg-noai">已確認・不培養 AI 能力</span><span class="pl-sub tg-pend">沿用待確認</span><span class="pl-sub tg-conf">結果不一致</span><span class="pl-sub tg-none">未標註／草稿</span><span>科目下方 4 條色帶依序為 A／B／C／D 面向的最高等級；數字＝學分。</span></div>' +
+        '<div class="hint" style="margin-top:6px;">興趣自選：點領域展開，列出開課原始檔「開課備註」標示該領域的科目，逐科標註；授課教師也可在教學計畫表自訂。</div>';
       el.innerHTML = html;
       bindPlanCard_(el);
       return;
@@ -3996,6 +4038,9 @@
     });
     Array.prototype.forEach.call(el.querySelectorAll('.pl-sub.click'), function(s){
       s.addEventListener('click', function(){ openSubject(s.dataset.code); });
+    });
+    Array.prototype.forEach.call(el.querySelectorAll('details.cmv-dom'), function(d){
+      d.addEventListener('toggle', function(){ cmvOpen[d.dataset.dom] = d.open; });
     });
   }
 
@@ -4151,8 +4196,10 @@
     var rec = {aiInvolved: t ? t.ai : null, ratings: t ? Object.assign({}, t.ratings) : {}, evidence: t ? Object.assign({}, t.evidence) : {}, stmt: t ? Object.assign({}, t.stmt || {}) : {}, status:'draft'};
     var card = document.getElementById('courseDetailCard');
     card.style.display = 'block';
-    document.getElementById('dcName').textContent = r0['科目名稱'] || (t && t.name) || code;
-    document.getElementById('dcMeta').textContent = code + ' ・ ' + rows.map(function(r){ return (PLAN_CAT_LABEL[r['類別']] || r['類別']) + ' ' + r['年級'] + '年級' + r['學期']; }).join('、') +
+    document.getElementById('dcName').textContent = r0['科目名稱'] || (t && t.name) || genNameOf(code) || code;
+    var gd = !rows.length && (GEN_DOM || []).filter(function(x){ return x[0] === code; })[0];
+    document.getElementById('dcMeta').textContent = gd ? code + ' ・ 興趣自選・' + gd[2] + '領域（' + gd[4] + '）・ ' + tagStatusLabel(code) :
+      code + ' ・ ' + rows.map(function(r){ return (PLAN_CAT_LABEL[r['類別']] || r['類別']) + ' ' + r['年級'] + '年級' + r['學期']; }).join('、') +
       ' ・ ' + (r0['學分'] || '') + ' 學分 ・ ' + tagStatusLabel(code);
     var dcx = draftCourseByCode(code), own = dcx && String(dcx.c.syllabus || '').trim();
     var off = own ? {academicYear:DRAFT_YEAR, term:'', code:'', syllabus:dcx.c.syllabus, own:true} : latestOfferingOf(code);
