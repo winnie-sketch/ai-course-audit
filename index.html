@@ -621,6 +621,12 @@
   .fb-kinds label:has(input:checked){border-color:var(--accent);color:var(--accent);font-weight:700;background:color-mix(in srgb, var(--accent) 8%, transparent);}
   #fbModal textarea{width:100%;min-height:110px;box-sizing:border-box;border:1px solid var(--border);border-radius:8px;padding:8px;font:inherit;font-size:13px;}
   #fbModal input[type=email]{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:8px;padding:7px 8px;font:inherit;font-size:13px;}
+  .fbc-lead{font-size:13px;margin:0 0 8px;color:var(--ink-2);}
+  .fbc-list{margin:0 0 10px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;}
+  .fbc-list li{border:1px solid var(--border);border-radius:10px;padding:8px 11px;font-size:13px;line-height:1.6;background:var(--page);}
+  .fbc-list li b{display:block;font-size:13.5px;}
+  .fbc-list li.hot{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 7%, transparent);}
+  .fbc-act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;}
   .fb-ctx{font-size:12px;color:var(--ink-2);background:var(--page);border-radius:8px;padding:6px 9px;margin:8px 0;line-height:1.6;}
   .fb-link{background:none;border:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;font-size:inherit;}
   @media print{.fb-top{display:none!important;}}
@@ -1345,6 +1351,7 @@
 <div class="modal-overlay" id="fbModal">
   <div class="modal-box wide">
     <div class="modal-head"><h3>問註課組／回報問題</h3><button class="modal-close" id="fbClose" type="button">✕</button></div>
+    <div id="fbCheck"></div>
     <div id="fbForm">
       <div class="hint" style="margin:0;">操作卡住、資料有誤、想要新功能，都可以直接寫給教務處註冊課務一、二組。</div>
       <div class="fb-kinds" id="fbKinds">
@@ -1811,6 +1818,25 @@
     }catch(e){}
     return {page:page, campus:sel('campusSelect'), dept:currentDept || sel('deptSelect'), course:course};
   }
+  // 送出前先列出這一頁最常見的原因，讓使用者先自己對照；看過仍要問才顯示表單
+  function fbChecklist(c){
+    var L = [], logged = !!authToken(), dept = c.dept || '';
+    if(!logged && VIEW !== 'teacher') L.push({hot:true, t:'還沒登入', d:'沒有登入只能查看。請先用 G2 帳號登入，才能編輯。'});
+    else if(logged && PERM && !PERM.admin && !(PERM.depts || []).length) L.push({hot:true, t:'這個帳號沒有任何學系的編輯權限', d:'目前登入的帳號（' + escapeHtml(PERM.email || '') + '）不在權限名單。請由學系主管來信說明「姓名、G2 帳號、所屬學系」，註課組加入後即可編輯。'});
+    else if(logged && dept && !canEditDept(dept)) L.push({hot:true, t:'這個帳號不能編輯「' + escapeHtml(dept) + '」', d:'您的權限是：' + escapeHtml((PERM.depts || []).join('、')) + '。請確認上方選的校區、學系是否正確；共同課程請選「共同課程（臺北／高雄）」。'});
+    if(VIEW === 'plan') L.push({t:'某個學期或整個表是空的', d:'平台資料來自校務系統四年課程計畫表（CE0901）。校務系統沒有的，平台也不會有；請學系先在校務系統確認，或提供學系四年課程計畫表給註課組。'},
+      {t:'沒有 116 學年度草稿', d:'在「課程架構調整」按「從 115 學年度複製，建立 116 草稿」即可開始。'},
+      {t:'共同課程沒有分上下學期', d:'共同課程學分說明本來就不分上下學期，平台依學分說明分區呈現。'});
+    else if(VIEW === 'tag') L.push({t:'看不到某門課，或下學期是空的', d:'課程來自校務系統的開課資料。還沒排課、還沒上傳的學期，平台就不會有。'},
+      {t:'興趣自選科目看不到', d:'興趣自選依開課原始檔「開課備註」的「○○領域」整理，沒寫領域的科目不會列出。'});
+    else if(VIEW === 'comp') L.push({t:'沒有職業，地圖產生不出來', d:'職業來自校務系統 SE0201「D-就業-職業類別」。學系沒在校務系統填，平台就沒有；也可以在平台直接新增職缺。'});
+    else if(VIEW === 'teacher') L.push({t:'授課教師不用登入', d:'點學系寄來的連結，或在頁面選課號，就能直接使用。'},
+      {t:'課程大綱是空的', d:'大綱來自校務系統的教學計畫表。老師還沒在校務系統填寫，平台就會是空的。'});
+    L.push({t:'畫面沒有更新', d:'按右上角「重新整理雲端資料」，或重新整理網頁後再試一次。'},
+      {t:'不知道怎麼操作', d:'請先看 <a href="manual.html" target="_blank" rel="noopener">操作說明</a>，各頁面的步驟都有附圖。'});
+    return L;
+  }
+  function fbShowForm(on){ document.getElementById('fbCheck').style.display = on ? 'none' : ''; document.getElementById('fbForm').style.display = on ? '' : 'none'; }
   function openFeedback(kind, prefill){
     var m = document.getElementById('fbModal'); if(!m) return;
     var c = fbContext();
@@ -1820,7 +1846,12 @@
     var ta = document.getElementById('fbText'); if(prefill && !ta.value) ta.value = prefill;
     var em = document.getElementById('fbEmail'); if(!em.value){ var a = readAuth(); if(a && a.email) em.value = a.email; }
     document.getElementById('fbMsg').textContent = ''; document.getElementById('fbSend').disabled = false;
-    m.style.display = 'flex'; setTimeout(function(){ ta.focus(); }, 50);
+    var L = fbChecklist(c);
+    document.getElementById('fbCheck').innerHTML = '<div class="fbc-lead">送出前，請先對照下面最常見的原因，多數問題可以馬上自己解決：</div><ul class="fbc-list">' +
+      L.map(function(x){ return '<li' + (x.hot ? ' class="hot"' : '') + '><b>' + x.t + '</b>' + x.d + '</li>'; }).join('') + '</ul>' +
+      '<div class="fbc-act"><button type="button" class="btn" id="fbCheckOk" style="width:auto;">問題解決了</button><button type="button" class="btn primary" id="fbCheckAsk" style="width:auto;">都看過了，還是要問</button></div>';
+    fbShowForm(kind === '功能建議' || !!prefill);
+    m.style.display = 'flex'; setTimeout(function(){ if(document.getElementById('fbForm').style.display !== 'none') ta.focus(); }, 50);
   }
   function closeFeedback(){ var m = document.getElementById('fbModal'); if(m) m.style.display = 'none'; }
   function sendFeedback(){
@@ -1847,6 +1878,8 @@
     var fb = t.closest('[data-fb]'); if(fb){ e.preventDefault(); openFeedback(fb.dataset.fb, fb.dataset.fbText || ''); return; }
     if(t.closest('#fbClose') || t.closest('#fbCancel') || t.id === 'fbModal'){ closeFeedback(); return; }
     if(t.closest('#fbSend')) sendFeedback();
+    if(t.closest('#fbCheckOk')){ closeFeedback(); return; }
+    if(t.closest('#fbCheckAsk')){ fbShowForm(true); var ta2 = document.getElementById('fbText'); if(ta2) ta2.focus(); return; }
   });
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeFeedback(); });
   /* ---------- 意見回饋管理（進度總覽；限教務處管理者）：列出問註課組的意見，一鍵寄回覆並結案 ---------- */
@@ -6097,7 +6130,7 @@
     var isBase = draftYearTab === DRAFT_BASE;
     if(isBase){ d = {status:'現行', data:draftFromBase(track)}; }
     if(!d){ el.innerHTML = head + '<div class="hint">草稿讀取中…</div>'; loadDraft(track); bindDraftHead(); return; }
-    if(d.error){ el.innerHTML = head + '<div class="hint">草稿讀取失敗，請按左側「重新整理雲端資料」。</div>'; bindDraftHead(); return; }
+    if(d.error){ el.innerHTML = head + '<div class="hint">草稿讀取失敗，請按右上角「重新整理雲端資料」。</div>'; bindDraftHead(); return; }
     if(d.none){
       var n = planRows(track, DRAFT_BASE).length;
       el.innerHTML = head + '<div class="empty-state" style="padding:18px;">本系組尚未建立 ' + DRAFT_YEAR + ' 學年度課程計畫表草稿。<br>按下方按鈕會複製 ' + DRAFT_BASE + ' 學年度計畫表（' + n + ' 筆科目）與學分規範，之後只需調整要變動的地方。' +
