@@ -5080,10 +5080,14 @@
       (function(){
         var opt = function(c){ return '<option value="' + escapeHtml(c.code) + '"' + (c.code === coach.code ? ' selected' : '') + '>' + escapeHtml(c.name) + '（' + escapeHtml(c.code) + (c.last ? '・最近開課 ' + escapeHtml(c.last) : '') + '）</option>'; };
         if(!isCommonDept(planSel.track)) return list.map(opt).join('');
-        return [['特色課程','特色課程'], ['基礎課程','基礎課程'], ['賦能課程','賦能課程'], ['其他','興趣自選與其他共同課程（依過去開課資料）']].map(function(g){
+        // 共同課程依學分說明分組；清單若不是依學分說明產生（例如選單位、沒有計畫表資料），其餘科目一律列出，不能讓選單變成空的
+        var used = {}, html = [['特色課程','特色課程'], ['基礎課程','基礎課程'], ['賦能課程','賦能課程'], ['其他','興趣自選與其他共同課程（依過去開課資料）']].map(function(g){
           var it = list.filter(function(c){ return c.cat === g[0]; });
+          it.forEach(function(c){ used[c.code] = 1; });
           return it.length ? '<optgroup label="' + escapeHtml(g[1]) + '">' + it.map(opt).join('') + '</optgroup>' : '';
         }).join('');
+        var rest = list.filter(function(c){ return !used[c.code]; });
+        return html + (rest.length ? (html ? '<optgroup label="其他課程">' + rest.map(opt).join('') + '</optgroup>' : rest.map(opt).join('')) : '');
       })() + '</select>' +
       '</div>' +
       (isPlanMode() && planSel.track && !isProgTrack(planSel.track) ? coachGridHtml(planSel.track) : '') + '</div>';
