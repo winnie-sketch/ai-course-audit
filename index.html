@@ -3277,8 +3277,8 @@
     return out;
   }
   function commonMarkOrig(c){
-    c.blocks.forEach(function(b){ b.origRemark = b.remark; b.origLit = b.lit; if(b.group) b.origPick = b.pick || ''; b.rows.forEach(function(r){ r.orig = {name:r.name, term:r.term, credits:r.credits, hours:r.hours, lit:r.lit || '', code:r.code}; }); });
-    c.origNotes = c.notes.slice();
+    c.blocks.forEach(function(b){ b.origRemark = b.remark; b.origLit = b.lit; if(b.group){ b.origPick = b.pick || ''; b.origGroup = b.group; } b.rows.forEach(function(r){ r.orig = {name:r.name, term:r.term, credits:r.credits, hours:r.hours, lit:r.lit || '', code:r.code}; }); });
+    c.origNotes = c.notes.slice(); c.origHistory = (c.history || []).slice();
   }
   var CM_FIELDS = [['name','科目名稱'], ['term','學期'], ['credits','學分'], ['hours','時數'], ['lit','基本素養'], ['code','學科代碼']];
   function commonDiffs(c){
@@ -3293,9 +3293,12 @@
       });
       if(String(b.remark || '') !== String(b.origRemark || '')) out.push({type:'備註修改', where:where, name:'', before:b.origRemark || '', after:b.remark || ''});
       if(b.group){ var op = b.origPick; if(op === undefined){ var bb = ((COMMON_BASE[c.campus] || {}).blocks || []).filter(function(x){ return x.id === b.id; })[0]; op = bb ? (bb.pick || '') : (b.pick || ''); }
+        if(b.origGroup !== undefined && String(b.group || '') !== String(b.origGroup || '')) out.push({type:'修改', where:b.cat, name:'（整組）', before:'組別名稱：' + (b.origGroup || ''), after:'組別名稱：' + (b.group || '')});
         if(String(b.pick || '') !== String(op || '')) out.push({type:'修改', where:where, name:'（整組）', before:'選修規定：' + (op || '（空白）'), after:'選修規定：' + (b.pick || '（空白）')}); }
       if(b.origLit !== undefined && String(b.lit || '') !== String(b.origLit || '')) out.push({type:'修改', where:where, name:'（整組）', before:'基本素養：' + (b.origLit || ''), after:'基本素養：' + (b.lit || '')});
     });
+    var oh = c.origHistory || ((COMMON_BASE[c.campus] || {}).history) || [];
+    if(JSON.stringify(c.history || []) !== JSON.stringify(oh)) out.push({type:'會議流程修改', where:'右上角會議通過流程', name:'', before:oh.join('\n'), after:(c.history || []).join('\n')});
     if(JSON.stringify(c.notes) !== JSON.stringify(c.origNotes || c.notes)) out.push({type:'附註修改', where:'附註', name:'', before:(c.origNotes || []).join('\n'), after:c.notes.join('\n')});
     return out;
   }
@@ -3316,7 +3319,7 @@
         var tag = st === 'new' ? '<i class="cm-tag n">新增</i>' : st === 'del' ? '<i class="cm-tag d">刪除</i>' : st === 'chg' ? '<i class="cm-tag c">修改</i>' : '';
         var tool = ed ? (r.del ? ' <button type="button" class="btn-inline cm-act" data-cmact="undel" data-cmb="' + bi + '" data-cmr="' + ri + '">復原</button>' : ' <button type="button" class="btn-inline cm-act" data-cmact="del" data-cmb="' + bi + '" data-cmr="' + ri + '">刪除</button>') : '';
         var cell = '<div class="cm-ncell">' + nm + tag + tool + '</div>' + code;
-        if(b.group){ if(ri === 0) h += '<td class="cm-grp" rowspan="' + b.rows.length + '">' + escapeHtml(b.group) + (ed ? '<div class="cm-pick">' + cmInp(bi, -1, 'pick', b.pick) + '</div>' : (b.pick ? '<div class="cm-pick">' + escapeHtml(b.pick) + '</div>' : '')) + '</td>'; h += '<td class="cm-n">' + cell + '</td>'; }
+        if(b.group){ if(ri === 0) h += '<td class="cm-grp" rowspan="' + b.rows.length + '">' + (ed ? '<div class="cm-pick"><input class="cm-in" data-cmb="' + bi + '" data-cmr="-1" data-cmf="group" value="' + escapeHtml(b.group || '') + '" style="height:' + (String(b.group || '').length * 1.25 + 1.5) + 'em;font-weight:700;"></div>' : escapeHtml(b.group)) + (ed ? '<div class="cm-pick">' + cmInp(bi, -1, 'pick', b.pick) + '</div>' : (b.pick ? '<div class="cm-pick">' + escapeHtml(b.pick) + '</div>' : '')) + '</td>'; h += '<td class="cm-n">' + cell + '</td>'; }
         else h += '<td class="cm-n" colspan="2">' + cell + '</td>';
         ['term', 'credits', 'hours'].forEach(function(f){ h += '<td class="cm-c">' + (ed && !r.del ? cmInp(bi, ri, f, r[f]) : escapeHtml(r[f] || '')) + '</td>'; });
         if(b.lit !== undefined){ if(ri === 0) h += '<td class="cm-c" rowspan="' + b.rows.length + '">' + (ed ? cmInp(bi, -1, 'lit', b.lit) : escapeHtml(b.lit)) + '</td>'; }
@@ -3330,7 +3333,8 @@
   function commonDocHtml(c, campus, ed){
     var h = '<div class="cm-doc"><div class="cm-campus">（' + escapeHtml(campus) + '）</div>' +
       '<div class="cm-title">' + (ed ? '<input class="cm-in" data-cmb="-1" data-cmr="-1" data-cmf="title" value="' + escapeHtml(c.title) + '" style="text-align:center;font-weight:700;">' : escapeHtml(c.title)) + '</div>';
-    if(c.history && c.history.length) h += '<div class="cm-hist">' + c.history.map(escapeHtml).join('<br>') + '</div>';
+    if(ed) h += '<div class="cm-hist"><textarea class="cm-in" data-cmb="-1" data-cmr="-1" data-cmf="history" rows="' + Math.max(2, (c.history || []).length + 1) + '" placeholder="會議通過流程，一行一筆，例如：116 年 ○ 月 ○ 日 ○○ 學年度第 ○ 學期第 ○ 次共同課程委員會所屬課程委員會會議通過" style="text-align:right;font-size:11px;line-height:1.6;">' + escapeHtml((c.history || []).join('\n')) + '</textarea></div>';
+    else if(c.history && c.history.length) h += '<div class="cm-hist">' + c.history.map(escapeHtml).join('<br>') + '</div>';
     h += commonTableHtml(c, ed);
     h += '<div class="cm-notes"><b>附　註：</b>' + (ed ? '<textarea class="cm-in" data-cmb="-1" data-cmr="-1" data-cmf="notes" rows="' + c.notes.reduce(function(n, ln){ return n + Math.max(1, Math.ceil(ln.length / 70)); }, 1) + '" placeholder="一行一條，不用自己編號">' + escapeHtml(c.notes.join('\n')) + '</textarea>' :
       '<ol>' + c.notes.map(function(n){ return '<li>' + cmTxt(n) + '</li>'; }).join('') + '</ol>') + '</div>';
@@ -3377,7 +3381,7 @@
     var d = commonDraft(); if(!d || !commonEditing) return;
     if(!cmSnapTimer){ draftSnapshot(); } clearTimeout(cmSnapTimer); cmSnapTimer = setTimeout(function(){ cmSnapTimer = null; }, 1500);
     var c = d.data.common, bi = Number(t.dataset.cmb), ri = Number(t.dataset.cmr), f = t.dataset.cmf, v = t.value;
-    if(bi < 0){ if(f === 'notes') c.notes = v.split('\n').map(function(x){ return x.replace(/^\s*\d+[.、．]\s*/, '').trim(); }).filter(Boolean); else c[f] = v; }
+    if(bi < 0){ if(f === 'notes') c.notes = v.split('\n').map(function(x){ return x.replace(/^\s*\d+[.、．]\s*/, '').trim(); }).filter(Boolean); else if(f === 'history') c.history = v.split('\n').map(function(x){ return x.trim(); }).filter(Boolean); else c[f] = v; }
     else if(ri < 0) c.blocks[bi][f] = v;
     else c.blocks[bi].rows[ri][f] = (f === 'code' && !v.trim()) ? (c.blocks[bi].rows[ri].code && /^CM-/.test(c.blocks[bi].rows[ri].code) ? c.blocks[bi].rows[ri].code : 'CM-NEW-' + Date.now().toString(36).toUpperCase()) : v;
     draftSave();
