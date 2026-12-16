@@ -1822,7 +1822,7 @@
   function fbChecklist(c){
     var L = [], logged = !!authToken(), dept = c.dept || '';
     if(!logged && VIEW !== 'teacher') L.push({hot:true, t:'還沒登入', d:'沒有登入只能查看。請先用 G2 帳號登入，才能編輯。'});
-    else if(logged && PERM && !PERM.admin && !(PERM.depts || []).length) L.push({hot:true, t:'這個帳號沒有任何學系的編輯權限', d:'目前登入的帳號（' + escapeHtml(PERM.email || '') + '）不在權限名單。請由學系主管來信說明「姓名、G2 帳號、所屬學系」，註課組加入後即可編輯。'});
+    else if(logged && PERM && !PERM.admin && !(PERM.depts || []).length) L.push({hot:true, t:'這個帳號沒有學系的編輯權限', d:'授課教師不需要權限，請改用上方「授課教師：教學計畫表」。學系承辦人員才需要請學系主管來信申請。'});
     else if(logged && dept && !canEditDept(dept)) L.push({hot:true, t:'這個帳號不能編輯「' + escapeHtml(dept) + '」', d:'您的權限是：' + escapeHtml((PERM.depts || []).join('、')) + '。請確認上方選的校區、學系是否正確；共同課程請選「共同課程（臺北／高雄）」。'});
     if(c.campus === '高雄校區') L.push({hot:true, t:'高雄校區的開課資料、授課教師', d:'由註冊課務二組上傳到平台。資料沒更新請先洽註冊課務二組。'});
     if(VIEW === 'plan') L.push({t:'某個學期或整個表是空的', d:'平台資料來自校務系統四年課程計畫表（CE0901）。校務系統沒有的，平台也不會有；請學系先在校務系統確認，或提供學系四年課程計畫表給註課組。'},
