@@ -806,6 +806,7 @@
   .cm-tbl th{font-weight:700;}
   .cm-cat,.cm-grp{width:1.8em;text-align:center;font-weight:700;writing-mode:vertical-rl;letter-spacing:3px;}
   .cm-pick{font-size:10.5px;font-weight:400;color:var(--muted);letter-spacing:0;margin-top:4px;}
+  .cm-pick .cm-in{width:1.9em !important;height:5.2em;padding:3px 0;font-size:12px;letter-spacing:1px;text-align:center;color:var(--ink,#222);}
   .cm-tbl td{white-space:normal;word-break:break-word;}
   .cm-tbl td.cm-c{text-align:center;white-space:nowrap;}
   .cm-tbl td.cm-n{min-width:190px;}
@@ -3242,7 +3243,7 @@
     return out;
   }
   function commonMarkOrig(c){
-    c.blocks.forEach(function(b){ b.origRemark = b.remark; b.origLit = b.lit; b.rows.forEach(function(r){ r.orig = {name:r.name, term:r.term, credits:r.credits, hours:r.hours, lit:r.lit || '', code:r.code}; }); });
+    c.blocks.forEach(function(b){ b.origRemark = b.remark; b.origLit = b.lit; if(b.group) b.origPick = b.pick || ''; b.rows.forEach(function(r){ r.orig = {name:r.name, term:r.term, credits:r.credits, hours:r.hours, lit:r.lit || '', code:r.code}; }); });
     c.origNotes = c.notes.slice();
   }
   var CM_FIELDS = [['name','科目名稱'], ['term','學期'], ['credits','學分'], ['hours','時數'], ['lit','基本素養'], ['code','學科代碼']];
@@ -3257,6 +3258,8 @@
         if(ch.length) out.push({type:'修改', where:where, name:r.name, before:ch.map(function(f){ return f[1] + '：' + (r.orig[f[0]] || '（空白）'); }).join('；'), after:ch.map(function(f){ return f[1] + '：' + (r[f[0]] || '（空白）'); }).join('；')});
       });
       if(String(b.remark || '') !== String(b.origRemark || '')) out.push({type:'備註修改', where:where, name:'', before:b.origRemark || '', after:b.remark || ''});
+      if(b.group){ var op = b.origPick; if(op === undefined){ var bb = ((COMMON_BASE[c.campus] || {}).blocks || []).filter(function(x){ return x.id === b.id; })[0]; op = bb ? (bb.pick || '') : (b.pick || ''); }
+        if(String(b.pick || '') !== String(op || '')) out.push({type:'修改', where:where, name:'（整組）', before:'選修規定：' + (op || '（空白）'), after:'選修規定：' + (b.pick || '（空白）')}); }
       if(b.origLit !== undefined && String(b.lit || '') !== String(b.origLit || '')) out.push({type:'修改', where:where, name:'（整組）', before:'基本素養：' + (b.origLit || ''), after:'基本素養：' + (b.lit || '')});
     });
     if(JSON.stringify(c.notes) !== JSON.stringify(c.origNotes || c.notes)) out.push({type:'附註修改', where:'附註', name:'', before:(c.origNotes || []).join('\n'), after:c.notes.join('\n')});
@@ -3279,7 +3282,7 @@
         var tag = st === 'new' ? '<i class="cm-tag n">新增</i>' : st === 'del' ? '<i class="cm-tag d">刪除</i>' : st === 'chg' ? '<i class="cm-tag c">修改</i>' : '';
         var tool = ed ? (r.del ? ' <button type="button" class="btn-inline cm-act" data-cmact="undel" data-cmb="' + bi + '" data-cmr="' + ri + '">復原</button>' : ' <button type="button" class="btn-inline cm-act" data-cmact="del" data-cmb="' + bi + '" data-cmr="' + ri + '">刪除</button>') : '';
         var cell = '<div class="cm-ncell">' + nm + tag + tool + '</div>' + code;
-        if(b.group){ if(ri === 0) h += '<td class="cm-grp" rowspan="' + b.rows.length + '">' + escapeHtml(b.group) + (b.pick ? '<div class="cm-pick">' + escapeHtml(b.pick) + '</div>' : '') + '</td>'; h += '<td class="cm-n">' + cell + '</td>'; }
+        if(b.group){ if(ri === 0) h += '<td class="cm-grp" rowspan="' + b.rows.length + '">' + escapeHtml(b.group) + (ed ? '<div class="cm-pick">' + cmInp(bi, -1, 'pick', b.pick) + '</div>' : (b.pick ? '<div class="cm-pick">' + escapeHtml(b.pick) + '</div>' : '')) + '</td>'; h += '<td class="cm-n">' + cell + '</td>'; }
         else h += '<td class="cm-n" colspan="2">' + cell + '</td>';
         ['term', 'credits', 'hours'].forEach(function(f){ h += '<td class="cm-c">' + (ed && !r.del ? cmInp(bi, ri, f, r[f]) : escapeHtml(r[f] || '')) + '</td>'; });
         if(b.lit !== undefined){ if(ri === 0) h += '<td class="cm-c" rowspan="' + b.rows.length + '">' + (ed ? cmInp(bi, -1, 'lit', b.lit) : escapeHtml(b.lit)) + '</td>'; }
