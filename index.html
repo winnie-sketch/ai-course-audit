@@ -3933,7 +3933,7 @@
       var r = progSearch(PGE.q).filter(function(x){ return x.code === b.dataset.code; })[0]; if(!r) return;
       var pr = PLAN_DATA.rows.filter(function(x){ return x['學科代碼'] === r.code && !x._prog; })[0];
       var cr = pr ? Number(pr['學分']) || 0 : 0;
-      if(!cr){ var oc = COURSES.filter(function(c){ return String(c.code || '').slice(1, 7) === r.code; })[0]; if(oc) cr = Number(oc.credits) || 0; }
+      if(!cr){ var ocp = curCampus_(), oc = COURSES.filter(function(c){ return String(c.code || '').slice(1, 7) === r.code && (!ocp || c.campus === ocp); })[0]; if(oc) cr = Number(oc.credits) || 0; }
       E.courses.push({code:r.code, name:r.name, unit:r.unit || '', cat:'選', credits:cr}); redraw(true); }; });
     Array.prototype.forEach.call(document.querySelectorAll('.pg-del'), function(b){ b.onclick = function(){ E.courses.splice(Number(b.dataset.i), 1); redraw(); }; });
     Array.prototype.forEach.call(document.querySelectorAll('.pg-cat'), function(s){ s.onchange = function(){ E.courses[Number(s.dataset.i)].cat = s.value; }; });
@@ -5367,7 +5367,7 @@
   // 授課教師：優先用課程主檔的 115-2 排課資料；還沒有時，列最近一次開課的教師並提醒學系確認
   function notifyTeachers(code){
     var ord = {'上學期':1, '下學期':2, '暑期':3}, uniq = function(a){ var o = []; a.forEach(function(t){ String(t || '').split(/[;；、,，]/).forEach(function(x){ x = x.trim(); if(x && o.indexOf(x) < 0) o.push(x); }); }); return o; };
-    var mine = COURSES.filter(function(c){ return String(c.code || '').slice(1, 7) === code; });
+    var cp = curCampus_(), mine = COURSES.filter(function(c){ return String(c.code || '').slice(1, 7) === code && (!cp || c.campus === cp); });
     var now = mine.filter(function(c){ return c.academicYear === EVAL.ay && c.term === EVAL.term; });
     if(now.length) return {cur:true, names:uniq(now.map(function(c){ return c.teacher; }))};
     var past = mine.slice().sort(function(a, b){ return (Number(b.academicYear) - Number(a.academicYear)) || ((ord[b.term] || 0) - (ord[a.term] || 0)); });
