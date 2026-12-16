@@ -1824,6 +1824,7 @@
     if(!logged && VIEW !== 'teacher') L.push({hot:true, t:'還沒登入', d:'沒有登入只能查看。請先用 G2 帳號登入，才能編輯。'});
     else if(logged && PERM && !PERM.admin && !(PERM.depts || []).length) L.push({hot:true, t:'這個帳號沒有任何學系的編輯權限', d:'目前登入的帳號（' + escapeHtml(PERM.email || '') + '）不在權限名單。請由學系主管來信說明「姓名、G2 帳號、所屬學系」，註課組加入後即可編輯。'});
     else if(logged && dept && !canEditDept(dept)) L.push({hot:true, t:'這個帳號不能編輯「' + escapeHtml(dept) + '」', d:'您的權限是：' + escapeHtml((PERM.depts || []).join('、')) + '。請確認上方選的校區、學系是否正確；共同課程請選「共同課程（臺北／高雄）」。'});
+    if(c.campus === '高雄校區') L.push({hot:true, t:'高雄校區的開課資料、授課教師', d:'由註冊課務二組上傳到平台。資料沒更新請先洽註冊課務二組。'});
     if(VIEW === 'plan') L.push({t:'某個學期或整個表是空的', d:'平台資料來自校務系統四年課程計畫表（CE0901）。校務系統沒有的，平台也不會有；請學系先在校務系統確認，或提供學系四年課程計畫表給註課組。'},
       {t:'沒有 116 學年度草稿', d:'在「課程架構調整」按「從 115 學年度複製，建立 116 草稿」即可開始。'},
       {t:'共同課程沒有分上下學期', d:'共同課程學分說明本來就不分上下學期，平台依學分說明分區呈現。'});
@@ -4221,7 +4222,8 @@
   /* ---------- 科目標註表單（沿用課程盤點表單的版面） ---------- */
   function latestOfferingOf(code){
     var ord = {'上學期':1, '下學期':2, '暑期':3};
-    return COURSES.filter(function(c){ return String(c.code || '').slice(1, 7) === code && c.syllabus; })
+    var cp = curCampus_();
+    return COURSES.filter(function(c){ return String(c.code || '').slice(1, 7) === code && (!cp || c.campus === cp) && c.syllabus; })
       .sort(function(a, b){ return (Number(b.academicYear) - Number(a.academicYear)) || ((ord[b.term] || 0) - (ord[a.term] || 0)); })[0] || null;
   }
   function openSubject(code){
@@ -4477,9 +4479,9 @@
   }
   // 115-2 大綱：已匯入就用 115-2；尚未匯入時暫用最近一次開課的大綱（標示來源）
   function evalSyllabus(code){
-    var cur = COURSES.filter(function(c){ return String(c.code || '').slice(1, 7) === code && c.academicYear === EVAL.ay && c.term === EVAL.term && String(c.syllabus || '').trim(); })[0];
+    var cp = curCampus_(), cur = COURSES.filter(function(c){ return String(c.code || '').slice(1, 7) === code && (!cp || c.campus === cp) && c.academicYear === EVAL.ay && c.term === EVAL.term && String(c.syllabus || '').trim(); })[0];
     if(cur) return {text:cur.syllabus, summary:cur.summary || cur.syllabus, src:EVAL.label, cur:true, teacher:cur.teacher};
-    var tps = SYLDB[code];
+    var tps = sylFor(code);
     if(tps && tps.length){ var o = tps.filter(function(x){ return tpBr(x['教學目標']); })[0] || tps[0];
       return {text:tpMerged(o), summary:tpBr(o['中文課程概要']), src:tpTerm(o) + ' 教學計畫', cur:false, teacher:o['教師姓名']}; }
     var off = latestOfferingOf(code);
@@ -4988,6 +4990,24 @@
   }
   /* ---------- 教學計畫資料（雲端「教學計畫」分頁，114-2 起） ---------- */
   var SYLDB = {}, sylLoading = {}, sylReq = {};
+  // 兩校區的學科代碼可能相同但是不同課（例如 963061：臺北「商務英語溝通」、高雄「英國語言與文化」），教學計畫與開課資料只取目前校區
+  function curCampus_(){
+    if(typeof planSel !== 'undefined' && planSel && planSel.track && isCommonDept(planSel.track)) return commonCampusOf(planSel.track);
+    return campusSel && campusSel.value ? campusSel.value : '';
+  }
+  var _offCampus = null, _offCampusN = -1;
+  function offeringCampus_(ay, term, code, dept){
+    if(_offCampusN !== COURSES.length){ _offCampus = {}; _offCampusN = COURSES.length; COURSES.forEach(function(c){ _offCampus[c.academicYear + '|' + c.term + '|' + String(c.code || '').toUpperCase()] = c.campus; }); }
+    var t = term === '1' ? '上學期' : term === '2' ? '下學期' : term;
+    return _offCampus[ay + '|' + t + '|' + String(code || '').toUpperCase()] || (/高雄/.test(dept || '') ? '高雄校區' : '');
+  }
+  function sylFor(code){
+    var all = SYLDB[code]; if(!all) return all;
+    var cp = curCampus_(); if(!cp) return all;
+    var same = [], unk = [];
+    all.forEach(function(o){ var c = offeringCampus_(o['學年度'], o['學期'], o['課號'], o['開課學系']); if(c === cp) same.push(o); else if(!c) unk.push(o); });
+    return same.concat(unk);
+  }
   function loadSyl(codes, done){
     var need = codes.filter(function(c){ return c && !(c in SYLDB) && !sylLoading[c]; });
     if(!WEBAPP_URL || !need.length){ if(done) done(false); return; }
@@ -5031,7 +5051,7 @@
     if(!r){ toast('內建空白範本讀取失敗，請改用上傳'); return; }
     coach.doc = r.doc; coach.cells = r.cells; coach.f = {}; coach.dirty = {}; coach.xml = el.textContent.replace(/^\s+/, ''); coach.restoredAt = null;
     COACH_FIELDS.forEach(function(x){ coach.f[x.k] = ''; });
-    var base = (row && row['課程簡碼']) || ((SYLDB[info.code] || [])[0] || {})['課程簡碼'] || info.code;
+    var base = (row && row['課程簡碼']) || ((sylFor(info.code) || [])[0] || {})['課程簡碼'] || info.code;
     coach.file = {name:base + '_' + info.name + '.xml', builtIn:true};
     if(kind === 'prev' && row){
       var f = tpToFields(row);
@@ -5064,7 +5084,7 @@
       '</div>' +
       (isPlanMode() && planSel.track && !isProgTrack(planSel.track) ? coachGridHtml(planSel.track) : '') + '</div>';
     if(coach.code){
-      var prevs = SYLDB[coach.code];
+      var prevs = sylFor(coach.code);
       h += '<div class="coach-step" id="coStart"><b>①-2 選起點</b><div class="hint" style="margin:2px 0 6px;">不用先到學校系統拷貝或下載空白檔，這裡直接幫你準備好；最後下載的檔案就能上傳學校系統。</div>' +
         '<div class="chef-btns">' +
         (prevs === undefined ? '<span class="hint" style="margin:0;align-self:center;">讀取過去的教學計畫中…</span>' :
@@ -5261,7 +5281,7 @@
       rd.readAsText(f, 'utf-8');
     };
     if(!info) return;
-    Array.prototype.forEach.call(document.querySelectorAll('#coachBody [data-coprev]'), function(b){ b.onclick = function(){ coachStart('prev', info, (SYLDB[coach.code] || [])[Number(b.dataset.coprev)]); renderCoach(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('#coachBody [data-coprev]'), function(b){ b.onclick = function(){ coachStart('prev', info, (sylFor(coach.code) || [])[Number(b.dataset.coprev)]); renderCoach(); }; });
     var cb = document.getElementById('coBlank'); if(cb) cb.onclick = function(){ coachStart('blank', info); renderCoach(); };
     Array.prototype.forEach.call(document.querySelectorAll('#coachBody input[type=checkbox][data-pk]'), function(cb){
       cb.onchange = function(){ var p = coach.prac[cb.dataset.pk] = coach.prac[cb.dataset.pk] || {}; p.on = cb.checked; renderCoach(); };
