@@ -627,6 +627,23 @@
   .fbc-list li b{display:block;font-size:13.5px;}
   .fbc-list li.hot{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 7%, transparent);}
   .fbc-act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;}
+  #noticeBar{margin:10px 16px 0;border:1px solid color-mix(in srgb, var(--accent) 45%, var(--border));border-radius:12px;background:color-mix(in srgb, var(--accent) 6%, var(--card, #fff));font-size:13px;}
+  .nt-head{display:flex;align-items:center;gap:10px;padding:8px 12px;cursor:pointer;}
+  .nt-head b{white-space:nowrap;}
+  .nt-latest{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2);}
+  .nt-new{background:var(--critical, #c0392b);color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap;}
+  .nt-list{border-top:1px solid var(--border);padding:4px 12px 10px;}
+  .nt-item{padding:8px 0;border-bottom:1px dashed var(--border);}
+  .nt-item:last-child{border-bottom:none;}
+  .nt-item .nt-t{font-weight:700;}
+  .nt-item .nt-m{font-size:11.5px;color:var(--muted);margin-left:6px;font-weight:400;}
+  .nt-item .nt-b{margin-top:3px;line-height:1.65;white-space:pre-wrap;word-break:break-word;}
+  .nt-pin{color:var(--accent);font-weight:700;margin-right:4px;}
+  .nt-adm-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;}
+  .nt-adm-row.off{opacity:.55;}
+  .nt-form label{display:block;font-size:12.5px;font-weight:700;margin:8px 0 3px;}
+  .nt-form input[type=text],.nt-form input[type=date],.nt-form textarea{width:100%;box-sizing:border-box;}
+  .nt-form .nt-aud label{display:inline-flex;align-items:center;gap:4px;font-weight:400;margin:0 12px 0 0;}
   .fb-ctx{font-size:12px;color:var(--ink-2);background:var(--page);border-radius:8px;padding:6px 9px;margin:8px 0;line-height:1.6;}
   .fb-link{background:none;border:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;font-size:inherit;}
   @media print{.fb-top{display:none!important;}}
@@ -884,6 +901,7 @@
   </aside>
 
   <main class="main">
+    <div id="noticeBar" style="display:none;"></div>
     <section id="homeView">
       <div class="hm-crumb" id="hmCrumb"></div>
       <div class="hm-banner"><span class="sb-t">實踐大學 AI 賦能儀表板</span><span>從全校、學院到學系，看課程如何培養未來人才的 AI 能力。</span><button type="button" class="hm-fb" data-fb="操作問題" title="操作有問題、資料有誤或想要新功能，都可以告訴註課組">💬 問註課組</button></div>
@@ -1348,6 +1366,12 @@
     <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="btn" id="askNo" style="width:auto;">取消</button><button type="button" class="btn primary" id="askYes" style="width:auto;">確定</button></div>
   </div>
 </div>
+<div class="modal-overlay" id="ntModal">
+  <div class="modal-box wide">
+    <div class="modal-head"><h3>公告管理</h3><button class="modal-close" id="ntClose" type="button">✕</button></div>
+    <div id="ntAdminBody"></div>
+  </div>
+</div>
 <div class="modal-overlay" id="fbModal">
   <div class="modal-box wide">
     <div class="modal-head"><h3>問註課組／回報問題</h3><button class="modal-close" id="fbClose" type="button">✕</button></div>
@@ -1449,7 +1473,7 @@
     if(!tok || !WEBAPP_URL){ PERM = null; renderAuthBox(); updateReadOnlyBar(); return; }
     fetch(WEBAPP_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({type:'perm', auth:tok}), credentials:'omit'})
       .then(function(r){ return r.text(); })
-      .then(function(t){ var d = JSON.parse(t); PERM = (d && d.ok) ? d : null; renderAuthBox(); updateReadOnlyBar(); if(typeof fbAdminInit === 'function') fbAdminInit(); if(typeof patrolInit === 'function') patrolInit(); })
+      .then(function(t){ var d = JSON.parse(t); PERM = (d && d.ok) ? d : null; renderAuthBox(); updateReadOnlyBar(); if(typeof fbAdminInit === 'function') fbAdminInit(); if(typeof noticeRender === 'function') noticeRender(); if(typeof patrolInit === 'function') patrolInit(); })
       .catch(function(){});
   }
   function editDeptNow(){ return currentDept || (planSel && planSel.track) || ''; }
@@ -1555,7 +1579,7 @@
         }).catch(function(){});
     }, 2000);
   }
-  function g2Logout(){ try{ localStorage.removeItem(AUTH_KEY); }catch(e){} PERM = null; renderAuthBox(); updateReadOnlyBar(); if(typeof fbAdminInit === 'function') fbAdminInit(); if(typeof patrolInit === 'function') patrolInit(); }
+  function g2Logout(){ try{ localStorage.removeItem(AUTH_KEY); }catch(e){} PERM = null; renderAuthBox(); updateReadOnlyBar(); if(typeof fbAdminInit === 'function') fbAdminInit(); if(typeof noticeRender === 'function') noticeRender(); if(typeof patrolInit === 'function') patrolInit(); }
   function renderAuthBox(){
     if(typeof pvAuthRender === 'function') pvAuthRender();
     var el = document.getElementById('authBox');
@@ -1883,6 +1907,123 @@
     if(t.closest('#fbCheckAsk')){ fbShowForm(true); var ta2 = document.getElementById('fbText'); if(ta2) ta2.focus(); return; }
   });
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeFeedback(); });
+  /* ---------- 公告：每頁上方公告列（依正在看的頁面判斷對象，不用登入）；管理員登入後在平台上發布 ---------- */
+  var NT = {items:null, open:false, edit:null, msg:''};
+  var NT_AUD = ['全部', '學系', '共同課程單位', '授課教師'];
+  function ntToday(){ var d = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function ntDate(v){ v = String(v || '').trim().replace(/\//g, '-'); var m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
+  function ntAudNow(){
+    var a = ['全部'];
+    var teacher = (typeof VIEW !== 'undefined' && VIEW === 'teacher') || (typeof deptTab !== 'undefined' && deptTab === 'coach');
+    if(teacher){ a.push('授課教師'); return a; }
+    var col = (typeof collegeSel !== 'undefined' && collegeSel && collegeSel.value) || '';
+    if(col === '共同課程委員會' || (currentDept && isCommonDept(currentDept))) a.push('共同課程單位');
+    else if(currentDept) a.push('學系');
+    return a;
+  }
+  function ntLive(it){
+    if(it.status === '下架') return false;
+    var t = ntToday(), st = ntDate(it.start), en = ntDate(it.end);
+    return (!st || st <= t) && (!en || en >= t);
+  }
+  function ntVisible(){
+    var aud = ntAudNow();
+    return (NT.items || []).filter(function(it){
+      if(!ntLive(it)) return false;
+      var targets = String(it.aud || '全部').split(/[、,，]/).map(function(x){ return x.trim(); }).filter(Boolean);
+      return !targets.length || targets.some(function(x){ return aud.indexOf(x) >= 0; });
+    }).sort(function(a, b){ return ((b.pin ? 1 : 0) - (a.pin ? 1 : 0)) || String(ntDate(b.start) || b.at).localeCompare(String(ntDate(a.start) || a.at)); });
+  }
+  function ntSeen(){ try{ return JSON.parse(localStorage.getItem('noticeSeen_v1') || '[]'); }catch(e){ return []; } }
+  function ntMarkSeen(ids){ try{ var s = ntSeen(); ids.forEach(function(i){ if(s.indexOf(i) < 0) s.push(i); }); localStorage.setItem('noticeSeen_v1', JSON.stringify(s.slice(-300))); }catch(e){} }
+  function ntBody(t){ return escapeHtml(String(t || '')).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
+  function loadNotices(){
+    if(!WEBAPP_URL) return;
+    var ok = function(d){ NT.items = (d && d.items) || []; noticeRender(); if(document.getElementById('ntModal').style.display === 'flex') ntAdminRender(); };
+    fetch(WEBAPP_URL + (WEBAPP_URL.indexOf('?') < 0 ? '?' : '&') + 'type=notices', {credentials:'omit'})
+      .then(function(r){ return r.text(); }).then(function(t){ ok(JSON.parse(t)); }).catch(function(){ jsonp('type=notices', ok, function(){ NT.items = []; noticeRender(); }, 30000); });
+  }
+  function noticeRender(){
+    var el = document.getElementById('noticeBar'); if(!el) return;
+    var admin = !!(PERM && PERM.admin), list = ntVisible();
+    if(!list.length && !admin){ el.style.display = 'none'; return; }
+    var seen = ntSeen(), unseen = list.filter(function(it){ return seen.indexOf(it.id) < 0; }).length;
+    var head = '<div class="nt-head" id="ntToggle"><b>📢 公告</b><span class="nt-latest">' + (list.length ? (list[0].pin ? '📌 ' : '') + escapeHtml(list[0].title) + (list.length > 1 ? '（共 ' + list.length + ' 則）' : '') : '目前沒有公告') + '</span>' +
+      (unseen ? '<span class="nt-new">' + unseen + ' 則新</span>' : '') +
+      (admin ? '<button type="button" class="btn-inline" id="ntManage">管理公告</button>' : '') +
+      (list.length ? '<span class="hint" style="margin:0;">' + (NT.open ? '收合 ▲' : '展開 ▼') + '</span>' : '') + '</div>';
+    var body = NT.open && list.length ? '<div class="nt-list">' + list.map(function(it){
+      return '<div class="nt-item"><div class="nt-t">' + (it.pin ? '<span class="nt-pin">📌</span>' : '') + escapeHtml(it.title) + '<span class="nt-m">' + escapeHtml(ntDate(it.start) || String(it.at).slice(0, 10)) + '</span></div>' +
+        (it.body ? '<div class="nt-b">' + ntBody(it.body) + '</div>' : '') + '</div>'; }).join('') + '</div>' : '';
+    el.innerHTML = head + body; el.style.display = '';
+  }
+  function ntPost(body){
+    body.type = 'notice'; body.auth = authToken();
+    return fetch(WEBAPP_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body), credentials:'omit'})
+      .then(function(r){ return r.text(); }).then(function(t){ return JSON.parse(t); });
+  }
+  function ntAdminOpen(){ if(!authToken()){ needLogin(); return; } NT.edit = null; NT.msg = ''; document.getElementById('ntModal').style.display = 'flex'; ntAdminRender(); }
+  function ntAdminRender(){
+    var el = document.getElementById('ntAdminBody'); if(!el) return;
+    var e = NT.edit;
+    var form = e ? '<div class="nt-form"><b>' + (e.id ? '修改公告' : '新增公告') + '</b>' +
+      '<label>標題</label><input type="text" id="ntTitle" maxlength="80" value="' + escapeHtml(e.title || '') + '">' +
+      '<label>內容（可換行；網址會自動變成連結）</label><textarea id="ntText" rows="6" maxlength="2000">' + escapeHtml(e.body || '') + '</textarea>' +
+      '<label>對象（可複選）</label><div class="nt-aud">' + NT_AUD.map(function(a){ var on = String(e.aud || '全部').split(/[、,，]/).indexOf(a) >= 0; return '<label><input type="checkbox" class="ntAud" value="' + a + '"' + (on ? ' checked' : '') + '>' + a + '</label>'; }).join('') + '</div>' +
+      '<div style="display:flex;gap:12px;"><div style="flex:1;"><label>開始日（空白＝立即）</label><input type="date" id="ntStart" value="' + escapeHtml(ntDate(e.start)) + '"></div><div style="flex:1;"><label>結束日（空白＝不下架）</label><input type="date" id="ntEnd" value="' + escapeHtml(ntDate(e.end)) + '"></div></div>' +
+      '<label style="font-weight:400;"><input type="checkbox" id="ntPin"' + (e.pin ? ' checked' : '') + '> 置頂</label>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;"><button type="button" class="btn" id="ntCancel" style="width:auto;">取消</button><button type="button" class="btn primary" id="ntSave" style="width:auto;">儲存並發布</button></div></div>' :
+      '<div style="display:flex;justify-content:space-between;align-items:center;"><span class="hint" style="margin:0;">對象依使用者正在看的頁面判斷：授課教師頁＝授課教師；選共同課程委員會＝共同課程單位；選一般學系＝學系。</span><button type="button" class="btn primary" id="ntNew" style="width:auto;white-space:nowrap;">＋ 新增公告</button></div>';
+    var rows = (NT.items || []).slice().sort(function(a, b){ return String(b.at).localeCompare(String(a.at)); }).map(function(it){
+      var live = ntLive(it), st = it.status === '下架' ? '已下架' : live ? '顯示中' : (ntDate(it.end) && ntDate(it.end) < ntToday() ? '已過期' : '未開始');
+      return '<div class="nt-adm-row' + (live ? '' : ' off') + '"><div><b>' + (it.pin ? '📌 ' : '') + escapeHtml(it.title) + '</b> <span class="hint" style="margin:0;">' + st + '｜' + escapeHtml(it.aud || '全部') + '｜' + escapeHtml(ntDate(it.start) || '立即') + ' ～ ' + escapeHtml(ntDate(it.end) || '不下架') + '</span>' +
+        (it.body ? '<div class="nt-b" style="font-size:12.5px;color:var(--ink-2);white-space:pre-wrap;">' + escapeHtml(it.body) + '</div>' : '') + '</div>' +
+        '<div style="display:flex;gap:6px;"><button type="button" class="btn-inline" data-ntedit="' + escapeHtml(it.id) + '">修改</button>' +
+        (it.status === '下架' ? '<button type="button" class="btn-inline" data-ntonoff="' + escapeHtml(it.id) + '" data-on="1">重新上架</button>' : '<button type="button" class="btn-inline" data-ntonoff="' + escapeHtml(it.id) + '">下架</button>') + '</div></div>';
+    }).join('');
+    el.innerHTML = form + '<div id="ntMsg" class="hint" style="margin:8px 0 0;">' + escapeHtml(NT.msg || '') + '</div>' +
+      '<div style="margin-top:8px;">' + (NT.items === null ? '<div class="hint">讀取中…</div>' : rows || '<div class="hint">還沒有公告。</div>') + '</div>';
+  }
+  function ntSave(){
+    var title = document.getElementById('ntTitle').value.trim();
+    if(!title){ NT.msg = '請填寫標題。'; ntAdminRender(); return; }
+    var aud = Array.prototype.filter.call(document.querySelectorAll('.ntAud'), function(c){ return c.checked; }).map(function(c){ return c.value; });
+    if(!aud.length || aud.indexOf('全部') >= 0) aud = ['全部'];
+    var item = {id:NT.edit.id || '', title:title, body:document.getElementById('ntText').value.trim(), aud:aud.join('、'),
+      start:document.getElementById('ntStart').value, end:document.getElementById('ntEnd').value, pin:document.getElementById('ntPin').checked, status:NT.edit.status === '下架' ? '下架' : '上架'};
+    var btn = document.getElementById('ntSave'); btn.disabled = true; btn.textContent = '儲存中…';
+    ntPost({action:'save', item:item}).then(function(d){
+      if(!d || !d.ok){ NT.msg = '✗ ' + ((d && d.error) || '儲存失敗'); ntAdminRender(); return; }
+      NT.items = d.items || []; NT.edit = null; NT.msg = '✓ 已發布'; ntAdminRender(); noticeRender();
+    }).catch(function(){ NT.msg = '✗ 儲存失敗，請稍後再試。'; ntAdminRender(); });
+  }
+  function ntOnOff(id, on){
+    var it = (NT.items || []).filter(function(x){ return x.id === id; })[0]; if(!it) return;
+    var item = Object.assign({}, it, {status:on ? '上架' : '下架'});
+    NT.msg = '處理中…'; ntAdminRender();
+    ntPost({action:'save', item:item}).then(function(d){
+      if(!d || !d.ok){ NT.msg = '✗ ' + ((d && d.error) || '失敗'); ntAdminRender(); return; }
+      NT.items = d.items || []; NT.msg = on ? '✓ 已重新上架' : '✓ 已下架'; ntAdminRender(); noticeRender();
+    }).catch(function(){ NT.msg = '✗ 失敗，請稍後再試。'; ntAdminRender(); });
+  }
+  document.addEventListener('click', function(e){
+    var t = e.target; if(!t || !t.closest) return;
+    if(t.closest('#ntManage')){ e.stopPropagation(); ntAdminOpen(); return; }
+    if(t.closest('#ntToggle')){ NT.open = !NT.open; if(NT.open) ntMarkSeen(ntVisible().map(function(x){ return x.id; })); noticeRender(); return; }
+    if(t.closest('#ntClose') || t.id === 'ntModal'){ document.getElementById('ntModal').style.display = 'none'; return; }
+    if(t.closest('#ntNew')){ NT.edit = {aud:'全部'}; NT.msg = ''; ntAdminRender(); return; }
+    if(t.closest('#ntCancel')){ NT.edit = null; NT.msg = ''; ntAdminRender(); return; }
+    if(t.closest('#ntSave')){ ntSave(); return; }
+    var ed = t.closest('[data-ntedit]'); if(ed){ NT.edit = Object.assign({}, (NT.items || []).filter(function(x){ return x.id === ed.dataset.ntedit; })[0] || {}); NT.msg = ''; ntAdminRender(); return; }
+    var oo = t.closest('[data-ntonoff]'); if(oo){ ntOnOff(oo.dataset.ntonoff, !!oo.dataset.on); return; }
+    if(t.closest('[data-tab]')) setTimeout(noticeRender, 0);
+  });
+  document.addEventListener('change', function(e){
+    var c = e.target; if(!c || !c.classList || !c.classList.contains('ntAud') || !c.checked) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.ntAud'), function(x){ if(c.value === '全部' ? x.value !== '全部' : x.value === '全部') x.checked = false; });
+  });
+  document.addEventListener('change', function(e){ var id = e.target && e.target.id; if(id === 'campusSelect' || id === 'collegeSelect' || id === 'deptSelect' || id === 'yearSelect') setTimeout(noticeRender, 50); });
+  setTimeout(loadNotices, 0);
   /* ---------- 意見回饋管理（進度總覽；限教務處管理者）：列出問註課組的意見，一鍵寄回覆並結案 ---------- */
   var FBA = {items:null, all:false, loading:false, err:''};
   function fbAdminPost(body){
@@ -2273,6 +2414,7 @@
   }
 
   function selectDept(dept){
+    setTimeout(function(){ if(typeof noticeRender === 'function') noticeRender(); }, 0);
     // 課程架構調整：通識、語言、體育等共同課程委員會單位沒有自己的課程架構，自動切到該校區「共同課程（臺北／高雄）」
     var cmNote = document.getElementById('cmRedirectNote'); if(cmNote) cmNote.remove();
     if(dept && VIEW === 'plan' && collegeSel && collegeSel.value === '共同課程委員會' && !isCommonDept(dept)){
