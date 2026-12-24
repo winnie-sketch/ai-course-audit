@@ -372,6 +372,10 @@
   table.dr-grid th{background:var(--grid);text-align:center;}
   table.dr-grid th.dr-cat{width:86px;text-align:left;} table.dr-grid th.dr-cat small{display:block;font-weight:400;color:var(--muted);}
   td.dr-cell{min-height:40px;position:relative;padding-bottom:22px;}
+  tr.dr-spanrow th.dr-cat small{color:var(--accent);}
+  td.dr-spancell{padding:3px 4px;}
+  .dr-spancard{border-left-color:var(--accent);background:color-mix(in srgb, var(--accent) 6%, var(--surface));}
+  .dr-spanlb{display:inline-block;margin-left:6px;font-size:11px;color:var(--muted);}
   td.dr-cell.over{background:var(--dim-a-bg);outline:2px dashed var(--accent);}
   .dr-card{border:1px solid var(--border);border-left:4px solid #9aa3b2;border-radius:6px;padding:3px 5px;margin-bottom:4px;background:var(--surface);cursor:pointer;line-height:1.35;user-select:none;overflow-wrap:anywhere;word-break:break-all;overflow:hidden;}
   .dr-card i{display:inline-block;}
@@ -6268,7 +6272,7 @@
           else if(o.cat === '系選' && DR_REQ[c.cat]) ch.push('選修改必修');
           else ch.push('類別變更（' + o.cat + '→' + c.cat + '）');
         }
-        if(o.grade !== c.grade || o.sem !== c.sem) ch.push('開課年級學期調整');
+        if(o.grade !== c.grade || o.sem !== c.sem || drSpanKey(o) !== drSpanKey(c)) ch.push(drSpanKey(c) ? '開課年級學期調整（跨學期：' + drSpanLabel(c) + '）' : '開課年級學期調整');
         if(Number(o.credits) !== Number(c.credits)) ch.push('學分變更');
         if(o.name !== c.name) ch.push('名稱變更');
       }
@@ -6278,11 +6282,44 @@
     return out;
   }
   function drPlace(o){ return o ? (o.cat + ' ' + o.grade + o.sem + '・' + o.credits + '學分' ) : '—'; }
+  // 跨學期科目：c.span = [起年級, 迄年級]（含上下學期），例如英語 6 選 3「於大一及大二修習」＝[1, 2]；學分只算一次
+  var DR_GN = ['', '一', '二', '三', '四', '五', '六'];
+  function drSpanKey(c){ return c && c.span && c.span.length === 2 ? c.span[0] + '-' + c.span[1] : ''; }
+  function drSpanLabel(c){ if(!drSpanKey(c)) return ''; var a = c.span[0], b = c.span[1]; return a === b ? '大' + DR_GN[a] + '全學年' : '大' + DR_GN[a] + '～大' + DR_GN[b]; }
+  function drSpanLanes(list){   // 依起始年級排成不重疊的列
+    var lanes = [];
+    list.slice().sort(function(a, b){ return (a.span[0] - b.span[0]) || (a.span[1] - b.span[1]); }).forEach(function(c){
+      var ln = lanes.filter(function(L){ return L.end < c.span[0]; })[0];
+      if(!ln){ ln = {end:0, items:[]}; lanes.push(ln); }
+      ln.items.push(c); ln.end = c.span[1];
+    });
+    return lanes;
+  }
   function drCardState(c){
     if(!c.orig) return 'new';
     if(c.del) return 'del';
     var o = c.orig;
-    return (o.cat !== c.cat || o.grade !== c.grade || o.sem !== c.sem || Number(o.credits) !== Number(c.credits) || o.name !== c.name) ? 'chg' : 'same';
+    return (o.cat !== c.cat || o.grade !== c.grade || o.sem !== c.sem || Number(o.credits) !== Number(c.credits) || o.name !== c.name || drSpanKey(o) !== drSpanKey(c)) ? 'chg' : 'same';
+  }
+  function drSpanRows(list, cols){
+    if(!list.length) return '';
+    return drSpanLanes(list).map(function(L){
+      var h = '<tr class="dr-spanrow"><th class="dr-cat"><small>跨學期</small></th>', i = 0;
+      L.items.forEach(function(x){
+        var si = -1, ei = -1;
+        cols.forEach(function(c, k){ if(c[0] === x.span[0] && c[1] === '上' && si < 0) si = k; if(c[0] === x.span[1]) ei = k; });
+        if(si < 0 || ei < si) return;
+        for(; i < si; i++) h += '<td></td>';
+        var st = drCardState(x);
+        if(!(draftOnly && st === 'same')) h += '<td colspan="' + (ei - si + 1) + '" class="dr-spancell"><div class="dr-card dr-spancard st-' + st + (draftSel === x.id ? ' sel' : '') + '" data-id="' + x.id + '">' +
+          '<span class="nm">' + escapeHtml(x.name) + '</span><span class="cr">' + x.credits + '</span><span class="dr-spanlb">' + drSpanLabel(x) + (x.spanNote ? '・' + escapeHtml(x.spanNote) : '') + '</span>' +
+          (st === 'new' ? '<i>新增</i>' : st === 'del' ? '<i>刪除</i>' : st === 'chg' ? '<i>異動</i>' : '') + '</div></td>';
+        else h += '<td colspan="' + (ei - si + 1) + '"></td>';
+        i = ei + 1;
+      });
+      for(; i < cols.length; i++) h += '<td></td>';
+      return h + '</tr>';
+    }).join('');
   }
   function renderDraftCard(){
     if(typeof renderNutri === 'function') setTimeout(renderNutri, 0);
@@ -6353,7 +6390,7 @@
       DR_CATS.map(function(cat){
         var s = draftSums(data.courses, draftAltGroups(data, draftTrack()))[cat];
         return '<tr><th class="dr-cat">' + escapeHtml(PLAN_CAT_LABEL[cat] || cat) + '<small>' + s + ' 學分</small></th>' + cols.map(function(c){
-          var list = data.courses.filter(function(x){ return x.cat === cat && x.grade === c[0] && x.sem === c[1]; });
+          var list = data.courses.filter(function(x){ return x.cat === cat && x.grade === c[0] && x.sem === c[1] && !drSpanKey(x); });
           return '<td class="dr-cell" data-cat="' + cat + '" data-g="' + c[0] + '" data-s="' + c[1] + '">' + list.map(function(x){
             var st = drCardState(x);
             if(draftOnly && st === 'same') return '';
@@ -6361,7 +6398,7 @@
               '<span class="nm">' + escapeHtml(x.name) + '</span><span class="cr">' + x.credits + '</span>' +
               (st === 'new' ? '<i>新增</i>' : st === 'del' ? '<i>刪除</i>' : st === 'chg' ? '<i>異動</i>' : '') + (x.dual ? '<i class="dl">對開</i>' : '') + '</div>';
           }).join('') + (ro ? '' : '<button type="button" class="dr-add" data-add="1" title="新增科目到此格">＋</button>') + '</td>';
-        }).join('') + '</tr>';
+        }).join('') + '</tr>' + drSpanRows(data.courses.filter(function(x){ return x.cat === cat && drSpanKey(x); }), cols);
       }).join('') + '</tbody></table></div>';
     html += '<div class="dr-legend"><span class="st-same">未變動</span><span class="st-chg">有異動</span><span class="st-new">新增</span><span class="st-del">刪除</span></div>';
     if(!isBase && commonCampusOfTrack(track) === '臺北校區') html += '<label style="display:block;margin:10px 0 0;font-size:13px;"><input type="checkbox" id="drNeedProg"' + (data.needProgAI ? ' checked' : '') + (ro ? ' disabled' : '') + '> 本系學生須修通識「程式思維與 AI 應用」（本系未開設程式思維與 AI 應用相關必修）<span class="hint" style="margin:0 0 0 6px;display:inline;">勾選後，AI 能力缺口會把這門共同課程算進來</span></label>';
@@ -6485,7 +6522,9 @@
         '<label>學分<input type="number" min="0" id="drpCr" value="' + c.credits + '"></label>' +
         '<label>類別<select id="drpCat">' + DR_CATS.map(function(k){ return '<option value="' + k + '"' + (k === c.cat ? ' selected' : '') + '>' + (PLAN_CAT_LABEL[k] || k) + '</option>'; }).join('') + '</select></label>' +
         '<label>年級<select id="drpG">' + [1,2,3,4,5].map(function(g){ return '<option value="' + g + '"' + (g === c.grade ? ' selected' : '') + '>' + GN[g] + '年級</option>'; }).join('') + '</select></label>' +
-        '<label>學期<select id="drpS"><option' + (c.sem === '上' ? ' selected' : '') + '>上</option><option' + (c.sem === '下' ? ' selected' : '') + '>下</option></select></label></div>' +
+        '<label>學期<select id="drpS"' + (drSpanKey(c) ? ' disabled' : '') + '><option' + (c.sem === '上' ? ' selected' : '') + '>上</option><option' + (c.sem === '下' ? ' selected' : '') + '>下</option></select></label>' +
+        '<label>跨學期<select id="drpSpan"><option value="">不跨學期</option>' + (function(){ var o = ''; for(var g1 = 1; g1 <= 4; g1++) for(var g2 = g1; g2 <= 4; g2++){ var v = g1 + '-' + g2; o += '<option value="' + v + '"' + (drSpanKey(c) === v ? ' selected' : '') + '>' + drSpanLabel({span:[g1, g2]}) + '</option>'; } return o; })() + '</select></label>' +
+        (drSpanKey(c) ? '<label style="flex:1 1 160px;">跨學期說明<input type="text" id="drpSpanNote" maxlength="30" value="' + escapeHtml(c.spanNote || '') + '" placeholder="例如：6 選 3、年級待定"></label>' : '') + '</div>' +
         '<div class="dr-pb">' + (c.orig ? '<button type="button" class="btn" id="drpDel" style="width:auto;">' + (c.del ? '復原（取消刪除）' : '刪除此科目') + '</button>' +
           (drCardState(c) === 'chg' ? '<button type="button" class="btn" id="drpReset" style="width:auto;">還原成 ' + DRAFT_BASE + '</button>' : '')
           : '<button type="button" class="btn" id="drpRemove" style="width:auto;">移除新增的科目</button>') +
@@ -6496,8 +6535,10 @@
       document.getElementById('drpCat').onchange = function(e){ upd(function(){ c.cat = e.target.value; }); };
       document.getElementById('drpG').onchange = function(e){ upd(function(){ c.grade = Number(e.target.value); }); };
       document.getElementById('drpS').onchange = function(e){ upd(function(){ c.sem = e.target.value; }); };
+      document.getElementById('drpSpan').onchange = function(e){ var v = e.target.value; upd(function(){ if(!v){ delete c.span; delete c.spanNote; } else { var p = v.split('-').map(Number); c.span = p; c.grade = p[0]; c.sem = '上'; } }); };
+      var sn = document.getElementById('drpSpanNote'); if(sn) sn.onchange = function(e){ var v = e.target.value.trim(); upd(function(){ if(v) c.spanNote = v; else delete c.spanNote; }); };
       var bd = document.getElementById('drpDel'); if(bd) bd.onclick = function(){ upd(function(){ c.del = !c.del; }); };
-      var br = document.getElementById('drpReset'); if(br) br.onclick = function(){ upd(function(){ var o = c.orig; c.cat = o.cat; c.grade = o.grade; c.sem = o.sem; c.credits = o.credits; c.name = o.name; c.del = false; }); };
+      var br = document.getElementById('drpReset'); if(br) br.onclick = function(){ upd(function(){ var o = c.orig; c.cat = o.cat; c.grade = o.grade; c.sem = o.sem; c.credits = o.credits; c.name = o.name; c.del = false; if(o.span) c.span = o.span.slice(); else delete c.span; delete c.spanNote; }); };
       var rm = document.getElementById('drpRemove'); if(rm) rm.onclick = function(){ var d = draftOf(); draftSel = null; draftChange(function(){ d.data.courses = d.data.courses.filter(function(x){ return x !== c; }); }); };
       document.getElementById('drpClose').onclick = function(){ draftSel = null; renderDraftCard(); };
       return;
@@ -6605,7 +6646,7 @@
         var rr = row + k, maxL = 1;
         ws.getCell(rr, 2).value = sem;
         for(var g2 = 1; g2 <= nG; g2++){
-          var list = data.courses.filter(function(c){ return !c.del && c.cat === cat && c.grade === g2 && c.sem === sem; }).map(line);
+          var list = data.courses.filter(function(c){ return !c.del && c.cat === cat && c.grade === g2 && c.sem === sem && !drSpanKey(c); }).map(line);
           ws.getCell(rr, 2 + g2).value = list.join('\n');
           maxL = Math.max(maxL, list.length);
         }
@@ -6613,7 +6654,24 @@
         ws.getCell(rr, 2).alignment = {horizontal:'center', vertical:'middle'};
         ws.getRow(rr).height = Math.max(17, maxL * 11 + 4);
       });
-      row += 2;
+      // 跨學期科目：每一列（上、下兩列）把科目合併在起訖學年的方塊內
+      var lanes = drSpanLanes(data.courses.filter(function(c){ return !c.del && c.cat === cat && drSpanKey(c); }));
+      lanes.forEach(function(L, li){
+        var r0 = row + 2 + li * 2;
+        ws.mergeCells(r0, 2, r0 + 1, 2);
+        var sc = ws.getCell(r0, 2); sc.value = '跨學期'; sc.font = F(7); sc.alignment = {horizontal:'center', vertical:'middle', wrapText:true};
+        var used = {};
+        L.items.forEach(function(c){
+          var a1 = Math.min(c.span[0], nG), b1 = Math.min(c.span[1], nG);
+          ws.mergeCells(r0, 2 + a1, r0 + 1, 2 + b1);
+          var mc = ws.getCell(r0, 2 + a1); mc.value = line(c) + '　' + drSpanLabel(c) + (c.spanNote ? '（' + c.spanNote + '）' : ''); mc.font = F(8); mc.alignment = {horizontal:'center', vertical:'middle', wrapText:true};
+          for(var g3 = a1; g3 <= b1; g3++) used[g3] = 1;
+        });
+        for(var rr2 = r0; rr2 <= r0 + 1; rr2++){ for(var c3 = 2; c3 <= lastCol - 1; c3++) ws.getCell(rr2, c3).border = BD; ws.getRow(rr2).height = 17; }
+      });
+      if(lanes.length){ ws.unMergeCells(row, 1, row + 1, 1); ws.mergeCells(row, 1, row + 1 + lanes.length * 2, 1); }
+      for(var rb = row; rb <= row + 1 + lanes.length * 2; rb++) ws.getCell(rb, 1).border = BD;
+      row += 2 + lanes.length * 2;
     });
     row += 1;
     ws.mergeCells(row, 1, row, 2 + Math.ceil(nG / 2));
