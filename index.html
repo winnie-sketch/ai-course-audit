@@ -6877,7 +6877,18 @@
     document.body.appendChild(m);
     document.getElementById('cmFrame').srcdoc = html;
     document.getElementById('cmClose').onclick = function(){ m.remove(); };
-    document.getElementById('cmPrint').onclick = function(){ try{ document.getElementById('cmFrame').contentWindow.print(); }catch(e){ toast('無法列印，請改用「下載 HTML」後再列印'); } };
+    document.getElementById('cmPrint').onclick = function(){
+      // 嵌在 Google 協作平台時，外框 sandbox 沒有 allow-modals，iframe 內呼叫 print() 會被瀏覽器靜默擋下；改開新分頁（可跳出 sandbox）再列印
+      var embedded = false; try{ embedded = window.top !== window.self; }catch(e){ embedded = true; }
+      if(embedded){
+        var url = URL.createObjectURL(new Blob([html.replace(/<\/body>/i, '<script>window.addEventListener("load",function(){setTimeout(function(){window.print();},400);});<\/script></body>')], {type:'text/html;charset=utf-8'}));
+        var w = window.open(url, '_blank');
+        if(!w) toast('瀏覽器擋住了新分頁，請允許彈出視窗，或改用「下載 HTML」後再列印');
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+        return;
+      }
+      try{ document.getElementById('cmFrame').contentWindow.print(); }catch(e){ toast('無法列印，請改用「下載 HTML」後再列印'); }
+    };
     document.getElementById('cmSave').onclick = function(){
       var url = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
       var a = document.createElement('a'); a.href = url; a.download = 'AI賦能課程地圖_' + x.dept + '.html'; document.body.appendChild(a); a.click();
