@@ -532,6 +532,12 @@
   .need-row .nl{font-size:12px;}
   .need-row textarea{grid-column:1/-1;}
   .gap-stmt{font-size:11px;color:var(--ink-2);margin-top:2px;}
+  .need-helper{margin:10px 0 0;}
+  .need-sug{grid-column:1/-1;font-size:12px;line-height:1.55;background:var(--warning-bg,#fff4dc);border-radius:8px;padding:6px 10px;display:block;}
+  .need-sug .ns-lb{font-weight:700;margin-right:6px;}
+  .need-sug .ns-why{color:var(--ink-2);font-size:11.5px;}
+  .need-sug .ns-use{width:auto;padding:2px 12px;font-size:12px;margin-top:4px;}
+  .need-sug .ns-done{display:inline-block;margin-left:8px;font-size:11px;color:var(--good,#1a7f4b);font-weight:700;}
 
   .evidence-item{padding:11px 0;border-top:1px solid var(--border);}
   .chef-box{margin:0 0 16px;padding:12px 14px;border:1px dashed var(--border);border-radius:10px;background:var(--surface);}
@@ -4523,6 +4529,9 @@
     nutri:{name:'AI 能力缺口檢查助手 2.0', type:'半 agent（員工代理人）', purpose:'找出 116 四年 AI 能力分布的缺口，整理成課程委員會的討論問題',
       scope:'讀：116 草稿與科目標註｜寫：不寫入，只產生觀察與問題', owner:'維護：教務處｜決定：學系、系院校課程委員會',
       coord:'缺口由規則計算，AI 只負責描述與提問；不點名科目', life:'課程架構規則改變時更新'},
+    need:{name:'職業需求起草助手 2.0', type:'半 agent（員工代理人）', purpose:'依職業本身的工作任務，建議 11 項核心能力的需求程度與具體能力表述，供學系參考',
+      scope:'讀：職業名稱、職缺類型、工作內容、教育部指標｜寫：只存成建議，學系按「採用」才填入（須登入）', owner:'維護：教務處註冊課務一組｜決定：學系',
+      coord:'不參考課程；學系採用後的需求程度與課程標註比對，找出能力缺口', life:'教育部指標或需求程度定義改變時更新'},
     syl:{name:'概要修訂助手 2.0', type:'半 agent（員工代理人）', purpose:'起草修訂後的課程概要：命中 AI 關鍵詞，且不超出學系標註',
       scope:'讀：原概要、學系標註與具體能力表述｜寫：只存成 116 概要草稿（須登入）', owner:'維護：教務處｜決定：系院校課程委員會',
       coord:'來源名單由 AI 能力缺口檢查助手與初評前預評的初篩找出', life:'概要格式或審議規定改變時更新'}
@@ -7814,6 +7823,7 @@
           clearTimeout(ta._gt); ta._gt = setTimeout(renderIndustryGap, 800);
         });
       });
+      if(job.mode === 'course') bindNeedHelper(box, job);
       Array.prototype.forEach.call(box.querySelectorAll('.ind-chip'), function(chip){
         chip.addEventListener('click', function(){
           var c = chip.dataset.code, v = job.req[c] || '';
@@ -7830,10 +7840,100 @@
   // 依課程職缺：本職業的 AI 能力需求（11 項指標 × 需求程度 0–5 ＋ 具體能力表述）
   var NEED_LABEL = ['不需要','偶爾用到','有幫助','經常需要','重要能力','核心能力'];
   function jobNeedSet(job){ return INDICATORS.some(function(i){ var n = (job.need || {})[i.code]; return n && n.lv !== undefined; }); }
+  /* ---------- 職業需求起草助手 2.0：複製職業資料給 Gemini，取得需求程度與具體能力表述的建議，供學系參考（不需 API 金鑰） ---------- */
+  var NEED_RUBRIC = ['0 不需要：這個職業的工作不會用到這項能力', '1 偶爾用到：少數情況才會用到，不影響主要工作', '2 有幫助：會用到，能把工作做得更好，但不是必要條件',
+    '3 經常需要：日常工作經常會用到', '4 重要能力：勝任這個職業的重要條件之一', '5 核心能力：沒有這項能力就無法勝任這個職業'];
+  function needHelperHtml(job){
+    var has = job.needSug && job.needSug.need && Object.keys(job.needSug.need).length;
+    return '<div class="chef-box need-helper"><div class="chef-head">💡 職業需求起草助手（建議內容，供學系參考）</div>' +
+      '<div class="hint" style="margin:0;">不知道怎麼填？把這個職業的資料複製給學校帳號的 Gemini，取得每項指標的建議需求程度與具體能力表述。貼回後，建議會顯示在各指標下方，<b>不會自動填入</b>；覺得合適再按「採用」，也可以採用後再修改。建議只保留在這次的畫面，重新整理就會消失；按「採用」後才會存到雲端。</div>' +
+      '<div class="chef-btns"><button type="button" class="btn" data-ns="copy">① 複製給職業需求起草助手</button>' +
+      '<a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">② 開啟 Gemini ↗</a>' +
+      '<button type="button" class="btn" data-ns="paste">③ 貼上建議</button>' +
+      (has ? '<button type="button" class="btn" data-ns="all">空白的指標全部採用建議</button><button type="button" class="btn" data-ns="clear">清除建議</button>' : '') + '</div>' +
+      '<textarea data-ns="prompt" readonly style="display:none;"></textarea>' +
+      '<div data-ns="pbox" style="display:none;"><textarea data-ns="pta" placeholder="把 Gemini 的回答整段貼在這裡（含 { } 的那一段）"></textarea>' +
+      '<div class="chef-btns"><button type="button" class="btn primary" data-ns="apply">帶入建議</button></div></div>' +
+      '<div class="chef-msg" data-ns="msg">' + (has ? '已有建議（' + escapeHtml(job.needSug.at || '') + '），顯示在下方各指標。' + ((job.needSug.ask || []).length ? '助手提醒：' + escapeHtml(job.needSug.ask.join('；')) : '') : '') + '</div>' +
+      agentCardHtml('need') + '</div>';
+  }
+  function needSugHtml(code, g, n){
+    if(!g || g.lv === undefined) return '';
+    var same = n && n.lv === g.lv && String(n.txt || '').trim() === String(g.txt || '').trim();
+    return '<div class="need-sug"><span class="ns-lb">💡 建議</span><b>' + g.lv + ' ' + escapeHtml(NEED_LABEL[g.lv] || '') + '</b>' +
+      (g.txt ? '｜' + escapeHtml(g.txt) : '') + (g.why ? '<div class="ns-why">理由：' + escapeHtml(g.why) + '</div>' : '') +
+      (same ? '<span class="ns-done">已採用</span>' : '<button type="button" class="btn ns-use" data-ns="use" data-code="' + code + '">採用</button>') + '</div>';
+  }
+  function needPromptText(job){
+    var dir = INDUSTRY_DIRS[job.dir] || INDUSTRY_DIRS['1'];
+    var L = agentFrame({key:'need', role:'職業需求起草助手', ask:'學系',
+      goal:'為「' + currentDept + '」畢業生可能從事的職業「' + (job.title || '') + '」，依教育部「未來人才AI能力圖像」大專校院 11 項核心能力，建議這個職業對每項能力的需求程度（0–5），並寫出這個職業「需要能做到什麼」，供學系參考後自行決定。',
+      steps:['讀職業名稱、職缺類型與工作內容，列出這個職業在臺灣職場的主要工作任務（3～6 項）。',
+        '逐項判斷 11 項核心能力在這些工作任務中會用到多少，依下方需求程度給 0–5。',
+        '需求程度 1 以上的能力，寫一句具體能力表述：能＋運用 AI＋做什麼（對應一項工作任務）＋依據什麼查核或判斷，60 字以內；並用一句話說明理由（對應哪項工作任務）。',
+        '自我檢核：每個 3 以上的需求都要對到一項工作任務；對不到就降級。不要每項都給高分，要分出輕重。',
+        '工作內容空白或看不出這個職業實際做什麼時，先向學系提問（例如「這個職業的畢業生主要在哪類單位、做哪些事？」）。'],
+      stop:['11 項能力都已判定需求程度，1 以上的都有具體能力表述與理由；'],
+      guard:['只依職業本身的工作判斷；不參考、也不推論學系開了哪些課（課程能培養到什麼由課程標註負責，兩者分開才找得出缺口）。',
+        '建議只是參考，最後由學系決定；不要寫成命令或規定。', '不寫特定商業 AI 產品名稱。'],
+      output:'停止時，先用一兩句話列出你歸納的主要工作任務，然後輸出一個 JSON 程式碼區塊（只有這一個）：{"need":{"A-1":{"lv":3,"txt":"具體能力表述","why":"理由"}, ...11 項都要有，需求 0 的 txt 與 why 留空字串}, "待確認":["需要學系確認的事"]}'});
+    L.push('【職業資料】');
+    L.push('學系：' + currentDept);
+    L.push('職業名稱：' + (job.title || '（未填）'));
+    L.push('職缺類型：' + dir.label);
+    L.push('工作內容（學系填寫）：' + (String(job.desc || '').trim() || '（未填）'));
+    L.push('', '【需求程度（本校自訂參考）】');
+    NEED_RUBRIC.forEach(function(r){ L.push('   ' + r); });
+    L.push('', '【11 項核心能力（教育部 115.05.22 大專校院階段）】');
+    INDICATORS.forEach(function(i){ var c = CORE_IV[i.code] || {}; L.push('- ' + i.code + ' ' + (c.title || i.label) + '：' + (c.desc || '')); });
+    return L.join('\n');
+  }
+  function bindNeedHelper(box, job){
+    var q = function(k){ return box.querySelector('[data-ns="' + k + '"]'); };
+    var msg = q('msg'); if(!msg) return;
+    var say = function(t, ok){ msg.className = 'chef-msg' + (ok ? ' ok' : ''); msg.textContent = t; };
+    q('copy').onclick = function(){
+      if(!String(job.title || '').trim()){ say('請先填寫職缺名稱。'); return; }
+      var pr = q('prompt'); pr.value = needPromptText(job); pr.style.display = 'block'; pr.focus(); pr.select();
+      var copied = false; try{ copied = document.execCommand('copy'); }catch(e){}
+      var okMsg = '已複製！請開啟 Gemini 貼上送出，再把回答貼回「③ 貼上建議」。' + (String(job.desc || '').trim() ? '' : '（工作內容沒填，Gemini 可能會先問你這個職業做哪些事，照實回答即可。）');
+      if(copied){ say(okMsg, true); return; }
+      if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(pr.value).then(function(){ say(okMsg, true); }).catch(function(){ say('無法自動複製，請在下方文字框按 Ctrl+A、Ctrl+C 複製。'); });
+      else say('無法自動複製，請在下方文字框按 Ctrl+A、Ctrl+C 複製。');
+    };
+    q('paste').onclick = function(){ var pb = q('pbox'); pb.style.display = pb.style.display === 'none' ? 'block' : 'none'; if(pb.style.display === 'block') q('pta').focus(); };
+    q('apply').onclick = function(){
+      var o = agentJson(q('pta').value), N = o && o.need, out = {}, n = 0;
+      if(N && typeof N === 'object') INDICATORS.forEach(function(i){
+        var g = N[i.code]; if(!g) return; var v = Number(g.lv);
+        if(!(v >= 0 && v <= 5 && Math.round(v) === v)) return;
+        out[i.code] = {lv:v, txt:String(g.txt || '').trim(), why:String(g.why || '').trim()}; n++;
+      });
+      if(!n){ say('看不懂貼上的內容，請確認有貼到 Gemini 回答中含 { } 的那一段。'); return; }
+      job.needSug = {need:out, at:fmtTime(new Date()), ask:Array.isArray(o['待確認']) ? o['待確認'].map(String) : []};
+      renderIndustryJobs();
+      toast('已帶入 ' + n + ' 項建議，請在各指標下方參考，覺得合適再按「採用」');
+    };
+    var use = function(code){
+      var g = job.needSug && job.needSug.need && job.needSug.need[code]; if(!g) return false;
+      if(!job.need) job.need = {};
+      job.need[code] = {lv:g.lv, txt:g.txt || ''}; return true;
+    };
+    Array.prototype.forEach.call(box.querySelectorAll('[data-ns="use"]'), function(b){
+      b.onclick = function(){ if(use(b.dataset.code)){ saveIndustry(); renderIndustryJobs(); renderIndustryGap(); } };
+    });
+    if(q('all')) q('all').onclick = function(){
+      var k = 0, nd = job.need || {};
+      INDICATORS.forEach(function(i){ var c = nd[i.code] || {}; if(c.lv === undefined && !String(c.txt || '').trim() && use(i.code)) k++; });
+      saveIndustry(); renderIndustryJobs(); renderIndustryGap();
+      toast(k ? '已採用 ' + k + ' 項建議（已填的指標沒有更動），請再逐項確認' : '沒有空白的指標，已填的內容沒有更動');
+    };
+    if(q('clear')) q('clear').onclick = function(){ delete job.needSug; renderIndustryJobs(); };
+  }
   function needEditorHtml(job){
-    var need = job.need || {};
-    return '<div class="need-wrap"><div class="nh">本職業的 AI 能力需求（每項指標選需求程度 0–5，並寫出這個職業「需要能做到什麼」；同一門課在不同職業的差異寫在這裡）' +
-      '<div class="hint" style="margin:4px 0 0;font-weight:400;">需求程度：0 不需要｜1 偶爾用到｜2 有幫助｜3 經常需要｜4 重要能力｜5 核心能力（本校自訂參考）。再點一次同一個數字可取消。</div></div>' +
+    var need = job.need || {}, sug = (job.needSug && job.needSug.need) || {};
+    return needHelperHtml(job) + '<div class="need-wrap"><div class="nh">本職業的 AI 能力需求（每項指標選需求程度 0–5，並寫出這個職業「需要能做到什麼」；同一門課在不同職業的差異寫在這裡）' +
+      '<div class="hint" style="margin:4px 0 0;font-weight:400;">需求程度（本校自訂參考）：' + NEED_RUBRIC.map(function(r){ return r.replace(' ', ' <b>').replace('：', '</b>：'); }).join('｜') + '。再點一次同一個數字可取消。</div></div>' +
       INDICATORS.map(function(ind){
         var n = need[ind.code] || {}, col = dimColor(ind.dim);
         var btns = [0,1,2,3,4,5].map(function(lv){
@@ -7842,7 +7942,7 @@
         }).join('');
         return '<div class="need-row"><div class="nl"><b style="color:'+col+'">'+ind.code+'</b> '+escapeHtml(CORE_IV[ind.code] ? CORE_IV[ind.code].title : ind.label)+'</div>' +
           '<div class="level-group">'+btns+'</div>' +
-          '<textarea data-code="'+ind.code+'" placeholder="本職業的具體能力表述（例：能運用 AI 分析差異原因並提出判斷）">'+escapeHtml(n.txt || '')+'</textarea></div>';
+          '<textarea data-code="'+ind.code+'" placeholder="本職業的具體能力表述（例：能運用 AI 分析差異原因並提出判斷）">'+escapeHtml(n.txt || '')+'</textarea>' + needSugHtml(ind.code, sug[ind.code], n) + '</div>';
       }).join('') + '</div>';
   }
   /* ---------- 下載 Excel：職業 × 課程 × AI 能力（ExcelJS，按下時才載入） ---------- */
