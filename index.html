@@ -8121,7 +8121,7 @@
   function jobIndicatorCells(job){
     var out = {};
     if(job.mode === 'course'){
-      courseJobGap(job).rows.forEach(function(r){ if(r.level.cls === 'na' || r.level.label === '未設需求') return; out[r.ind.code] = {cls:(r.level.cls === 'muted' ? 'crit' : r.level.cls), need:''}; });
+      courseJobGap(job).rows.forEach(function(r){ if(r.level.cls === 'na') return; out[r.ind.code] = {cls:(r.level.cls === 'muted' ? 'crit' : r.level.cls), need:''}; });
     } else {
       industryGapData([job], indCourses())[0].rows.forEach(function(r){
         out[r.ind.code] = {cls:(r.level.cls === 'muted' ? 'crit' : r.level.cls), need:r.need};
@@ -8148,7 +8148,7 @@
       '</tr></thead><tbody>' + rows +
       '<tr class="tot"><td class="jn">缺口職缺數</td>' + INDICATORS.map(function(ind){ return '<td>'+(tot[ind.code] || 0)+'</td>'; }).join('') + '</tr>' +
       '</tbody></table></div>' +
-      '<div class="ind-mx-legend">已計入全校共同課程（標示「全校共同」；選修組取組內最低等級）。✓ 已有支撐（2門以上達3級）　△ 支撐偏弱（1門）　✕ 能力缺口／未涵蓋　— 該職缺未要求此能力　「必」「加」為依能力指標設定的必要／加分。「缺口職缺數」愈高，代表愈多職缺共同缺少此能力，可優先考慮開課或調整課程。</div>';
+      '<div class="ind-mx-legend">已計入全校共同課程（標示「全校共同」；選修組取組內最低等級）。✓ 已有支撐（2門以上達3級）　△ 支撐偏弱（1門）　✕ 能力缺口／未涵蓋　— 該職缺未要求此能力（需求設為 0）。「依課程」的職缺有設需求程度的指標改用需求判讀：✓ 課程最高等級達到需求、✕ 未達需求；沒設需求的指標仍依上述課程數判讀　「必」「加」為依能力指標設定的必要／加分。「缺口職缺數」愈高，代表愈多職缺共同缺少此能力，可優先考慮開課或調整課程。</div>';
   }
   // ---- 依課程設定的職缺 ----
   function statusLabel(st){ return st === 'done' ? '已盤點' : (st === 'no-ai' ? '不培養 AI 能力' : (st === 'draft' ? '草稿' : '未盤點')); }
@@ -8211,9 +8211,8 @@
       var maxLv = rated.reduce(function(m,x){ return Math.max(m, x.rec.ratings[ind.code] || 0); }, 0);
       var n = (job.need || {})[ind.code] || {};
       var lv;
-      if(useNeed){
-        if(n.lv === undefined) lv = {cls:'muted', label:'未設需求'};
-        else if(n.lv === 0) lv = {cls:'na', label:'不需要'};
+      if(useNeed && n.lv !== undefined){   // 有設需求程度的指標：課程最高等級 vs 需求；沒設的指標仍依課程數判讀（不會變成空白）
+        if(n.lv === 0) lv = {cls:'na', label:'不需要'};
         else if(!rated.length) lv = {cls:'muted', label:'課程未評'};
         else lv = maxLv >= n.lv ? {cls:'good', label:'達到需求'} : {cls:'crit', label:'缺口'};
       } else {
@@ -8304,7 +8303,7 @@
     return '<details class="ind-gap-job"><summary>'+escapeHtml(g.job.title || '（未命名職缺）')+'<span class="hint" style="margin-left:8px;font-weight:600;">'+dir.short+'・依課程</span></summary>' +
       '<div class="ind-gap-sum">所選 '+(g.courses.length + (g.st.none || 0))+' 門課（已盤點 '+g.st.done+'、不培養 AI 能力 '+g.st.noai+'、未盤點 '+g.st.other+(g.st.none ? '、尚未開課 '+g.st.none : '')+'）；11 項能力：已有支撐 '+cnt.good+'、支撐偏弱 '+cnt.warn+'、未涵蓋 '+cnt.crit+'</div>' +
       (g.st.other ? '<div class="hint">有 '+g.st.other+' 門所選課程尚未完成盤點，結果可能低估實際涵蓋。</div>' : '') +
-      (g.useNeed ? '<div class="hint">判讀：課程最高關聯度 &lt; 本職業需求程度 → 缺口（與「課程能力對照表」Excel 相同）。</div>' :
+      (g.useNeed ? '<div class="hint">判讀：有設需求程度的指標，課程最高關聯度 &lt; 本職業需求程度 → 缺口（與「課程能力對照表」Excel 相同）；還沒設需求的指標，暫依「達 3 級課程數」判讀。</div>' :
         '<div class="hint">尚未設定本職業的 AI 能力需求，以下暫依「達 3 級課程數」判讀；展開編輯可設定需求程度。</div>') +
       '<div class="table-wrap" style="max-height:none;"><table><thead><tr><th>指標</th>' + (g.useNeed ? '<th>需求</th><th style="min-width:180px;">本職業的具體能力表述</th>' : '') +
         '<th>課程最高</th><th>狀態</th><th>課程（關聯度）：具體能力表述</th></tr></thead><tbody>' +
