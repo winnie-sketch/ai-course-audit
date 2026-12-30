@@ -2304,12 +2304,15 @@
   }
   // 116 新設、尚無開課資料的系組（不會出現在開課資料產生的系所選單，在此補上）
   var NEW_TRACKS = {'AI設計職人學士學位學程':{campus:'臺北校區', college:'設計學院'}};
+  // 已停招（116 學年度不招新生）的系所：課程架構調整頁不列出
+  var PLAN_STOPPED = {'高雄校區':['行銷管理學系','會計暨稅務學系','東南亞智慧商務學士學位學程','觀光管理學系']};
   function populateDepts(year, campus, college){
     if(!college){ resetSelect(deptSel, '請先選擇學院', false); return; }
     resetSelect(deptSel, '請選擇系所…', true);
     var depts = new Set();
     COURSES.forEach(function(c){ if(c.academicYear === year && c.college === college && c.campus === campus) depts.add(c.dept); });
     Object.keys(NEW_TRACKS).forEach(function(d){ if(NEW_TRACKS[d].campus === campus && NEW_TRACKS[d].college === college) depts.add(d); });
+    if(VIEW === 'plan') (PLAN_STOPPED[campus] || []).forEach(function(d){ depts.delete(d); });   // 課程架構調整（116 新生）不列停招系所；其他頁仍有舊生開課，照常列出
     Array.from(depts).sort().forEach(function(dept){ deptSel.appendChild(new Option(dept, dept)); });
     if(college !== '共同課程委員會'){ Array.prototype.slice.call(deptSel.options).forEach(function(o){ if(o.value === college) deptSel.removeChild(o); }); deptSel.insertBefore(new Option(college + '（學院開課・學分學程）', college), deptSel.options[1] || null); }
     if(college === '共同課程委員會' && COMMON_DEPT[campus]) deptSel.insertBefore(new Option(COMMON_DEPT[campus], COMMON_DEPT[campus]), deptSel.options[1] || null);   // 共同課程（學分說明、標註）
