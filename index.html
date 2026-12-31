@@ -6911,7 +6911,11 @@
   /* ---------- 首頁：校、院、系 AI 賦能課程地圖 ---------- */
   var hmState = {college:'', dept:'', track:'', year:DRAFT_BASE}, hmTry = 0, hmTimer = null, hmSoonT = null;
   function hmSoon(){ if(VIEW && VIEW !== 'dash') return; clearTimeout(hmSoonT); hmSoonT = setTimeout(VIEW === 'dash' ? renderProgView : renderHomeMap, 300); }
-  function hmTags(code){ var t = (TAGS_BY_YEAR[hmState.year] || {})[code]; return t && (t.ai === true || t.ai === false) ? t : null; }
+  function hmTags(code){   // 該學年度沒有標註時，沿用最近前一學年度（與學系頁「沿用待確認」一致）
+    var ys = Object.keys(TAGS_BY_YEAR).filter(function(y){ return Number(y) <= Number(hmState.year); }).sort(function(a, b){ return Number(b) - Number(a); });
+    for(var i = 0; i < ys.length; i++){ var t = (TAGS_BY_YEAR[ys[i]] || {})[code]; if(t && (t.ai === true || t.ai === false)) return t; }
+    return null;
+  }
   function hmDims(t){ var o = {}; ['A','B','C','D'].forEach(function(dm){ o[dm] = t.ai === false ? 0 : INDICATORS.filter(function(i){ return i.dim === dm; }).reduce(function(m, i){ return Math.max(m, Number((t.ratings || {})[i.code]) || 0); }, 0); }); return o; }
   function hmTree(){
     var y = defaultYear(), tree = {}, order = [];
