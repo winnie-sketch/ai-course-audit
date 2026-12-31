@@ -6109,7 +6109,7 @@
   }
   function draftText(data, track, k){
     var t = DR_TEXTS.filter(function(x){ return x[0] === k; })[0], base = draftBaseTexts(track)[k];
-    if(t && t[2] && data && data.texts && data.texts[k] != null) return String(data.texts[k]);
+    if(t && data && data.texts && data.texts[k] != null) return String(data.texts[k]);   // 統一維護欄位（共同課程、校訂）若教務處在草稿中另行設定，也以草稿為準
     return base;
   }
   function draftTextChanges(data, track){
